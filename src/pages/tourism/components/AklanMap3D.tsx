@@ -9,6 +9,7 @@ import maplibregl, {
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import { aklanHour, skyWash } from '@/lib/tourism/atmosphere';
+import { applyGoogleLike } from '@/lib/tourism/mapStyle';
 
 import { addPinIcons } from './pinIcons';
 
@@ -90,16 +91,14 @@ interface Props {
 
 // Free vector basemap (OpenMapTiles schema, includes building heights). No API key.
 const STYLE = 'https://tiles.openfreemap.org/styles/positron';
-// Public terrain tiles (AWS Open Data, Terrarium encoding). No API key.
-const DEM =
-  'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 const PAD = 24;
-const MAX_PITCH = 55;
+// Flat, Google-Maps-style view: no tilt and no terrain (plan decision).
+const MAX_PITCH = 0;
 const INTRO_MS = 1200;
 // Town focus: 2s curved flight; the chosen town stands out while the others dim to 35%.
 const TOWN_FLIGHT_MS = 2000;
 const REVERSE_MS = 600;
-const TOWN_PITCH = 40;
+const TOWN_PITCH = 0;
 const DIM_VEIL = 0.65;
 /** Icon scale by zoom; the selected pin is drawn 40% larger. */
 const pinSize = (selectedId: string): maplibregl.ExpressionSpecification => [
@@ -305,7 +304,7 @@ export default function AklanMap3D({
           [province[0][0] - 0.05, province[0][1] - 0.05],
           [province[1][0] + 0.05, province[1][1] + 0.05],
         ],
-        maxPitch: MAX_PITCH + 5,
+        maxPitch: MAX_PITCH,
         // On touch screens one finger scrolls the page; two fingers move the map.
         cooperativeGestures: window.matchMedia('(pointer: coarse)').matches,
         canvasContextAttributes: { antialias: !lowEnd },
@@ -401,25 +400,24 @@ export default function AklanMap3D({
           ? [g.coordinates[0]]
           : g.coordinates.map(p => p[0]);
 
-      map.addSource('dem', {
-        type: 'raster-dem',
-        tiles: [DEM],
-        encoding: 'terrarium',
-        tileSize: 256,
-        maxzoom: 13,
-        attribution: 'Terrain: Mapzen, AWS Open Data',
-      });
-      map.setTerrain({ source: 'dem', exaggeration: 1.15 });
-      map.addLayer({
-        id: 'hillshade',
-        type: 'hillshade',
-        source: 'dem',
-        paint: {
-          'hillshade-exaggeration': 0.35,
-          'hillshade-shadow-color': '#5b6b7f',
-          'hillshade-highlight-color': '#ffffff',
-        },
-      });
+      applyGoogleLike(map);
+      // Town colours stay at province level and fade out as you zoom in, so the
+      // streets, parks and water of the Google-like base show at close range.
+      const townBase = [
+        'case',
+        ['boolean', ['feature-state', 'hover'], false],
+        0.62,
+        ['get', 'opacity'],
+      ];
+      const townOpacity = [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        10.5,
+        townBase,
+        13,
+        ['*', townBase, 0.3],
+      ] as unknown as maplibregl.ExpressionSpecification;
 
       map.addSource('towns', {
         type: 'geojson',
@@ -445,39 +443,11 @@ export default function AklanMap3D({
               ['coalesce', ['feature-state', 'tier'], 0],
               ...tierColorsRef.current.flatMap((c, i) => [i, c]),
             ] as unknown as maplibregl.ExpressionSpecification,
-            'fill-opacity': [
-              'case',
-              ['boolean', ['feature-state', 'hover'], false],
-              0.62,
-              ['get', 'opacity'],
-            ],
+            'fill-opacity': townOpacity,
           },
         },
         UNDER_WATER()
       );
-
-      // 3D buildings from OpenStreetMap heights, from street-level zoom.
-      map.addLayer({
-        id: 'buildings-3d',
-        type: 'fill-extrusion',
-        source: 'openmaptiles',
-        'source-layer': 'building',
-        minzoom: 14,
-        paint: {
-          'fill-extrusion-color': '#d9dde3',
-          'fill-extrusion-height': [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            14,
-            0,
-            15,
-            ['coalesce', ['get', 'render_height'], 4],
-          ],
-          'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-          'fill-extrusion-opacity': 0.9,
-        },
-      });
 
       // Everything outside Aklan: a flat mask so focus stays on the province.
       map.addLayer({
@@ -1027,7 +997,7 @@ export default function AklanMap3D({
         pitch: f ? Math.max(pitchFor(zoom), TOWN_PITCH) : pitchFor(zoom),
         bearing: f ? -12 : 0,
         duration: f ? TOWN_FLIGHT_MS : 1600,
-        ...(f && tourMoveRef.current === 'tilt' ? { pitch: 8 } : {}),
+        ...(f && tourMoveRef.current === 'tilt' ? { pitch: 0 } : {}),
         // Curved path: rise to a slightly wider view mid-flight, then drop in.
         minZoom: f
           ? Math.max(map.getMinZoom(), Math.min(map.getZoom(), zoom) - 0.75)
