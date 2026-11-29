@@ -52,6 +52,14 @@ describe('TourismImage', () => {
     expect(screen.getByTitle(`Photo: ${photo.credit}`)).toBeTruthy();
   });
 
+  it('uses the original remote WebP URL without inventing resized URLs', () => {
+    const src = 'https://example.com/cover.webp';
+    render(<TourismImage image={{ ...photo, src }} />);
+    const img = screen.getByRole('img', { name: photo.alt });
+    expect(img.getAttribute('src')).toBe(src);
+    expect(img.getAttribute('srcset')).toBeNull();
+  });
+
   const cc = {
     src: '/tourism/AKL-036.jpg',
     alt: 'Batan Sea Port, Batan',

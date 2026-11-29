@@ -7,9 +7,9 @@ import { LAYER_ICON } from './layerMeta';
 
 type Layer = Rec['layer'];
 
-/** WebP photos come in 1200 and 600 px; let the browser pick by width. */
+/** Bundled AKL WebP photos have 1200 and 600 px variants. */
 const srcSet = (src: string) =>
-  src.endsWith('.webp')
+  /^\/tourism\/AKL-\d{3}\.webp$/.test(src)
     ? `${src.replace(/\.webp$/, '-600.webp')} 600w, ${src} 1200w`
     : undefined;
 
@@ -72,7 +72,7 @@ const TILE: Record<Layer, string> = {
 };
 
 interface Props {
-  /** Verified photo from `tourism-images.json`; omit for the fallback tile. */
+  /** Image assigned to the tourism entry; omit for the fallback tile. */
   image?: Photo;
   layer?: Layer;
   /**
