@@ -84,6 +84,9 @@ export default function StayMap({
             </p>
           ) : (
             <AklanMap3D
+              // Stays here are grouped by address and have no photos: place
+              // cards would only repeat the group popup, so they stay off.
+              placeCards={false}
               boundaries={SOURCES.boundaries}
               townTier={NO_TIERS}
               tierColors={TIER_COLOR}
