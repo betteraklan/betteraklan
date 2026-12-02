@@ -70,6 +70,8 @@ test.describe('tourism: skip link and tab order', () => {
   test('skip link is the first stop in the tourism shell and lands in the page', async ({
     page,
   }) => {
+    // Changed with the map-first phone Explore: phones have no tab row.
+    test.skip(await mobileCheck(), 'the tab row is hidden on phones');
     await open(page, '/tourism/kalibo');
     const skip = await tabTo(page, 'Skip to content');
     const overview = await tabTo(page, 'Overview');
@@ -98,6 +100,8 @@ test.describe('tourism: skip link and tab order', () => {
   });
 
   test('the tab row is reached in visual order', async ({ page }) => {
+    // Changed with the map-first phone Explore: phones have no tab row.
+    test.skip(await mobileCheck(), 'the tab row is hidden on phones');
     await open(page, '/tourism');
     await tabTo(page, 'Overview');
     const seen = ['Overview'];
@@ -126,6 +130,8 @@ test.describe('tourism: skip link and tab order', () => {
   test('Towns opens with Enter, Tab enters it, Escape returns focus', async ({
     page,
   }) => {
+    // Changed with the map-first phone Explore: phones have no tab row.
+    test.skip(await mobileCheck(), 'the tab row is hidden on phones');
     await open(page, '/tourism');
     await tabTo(page, 'Towns');
     await page.keyboard.press('Enter');
@@ -163,19 +169,20 @@ test.describe('tourism: skip link and tab order', () => {
 });
 
 test.describe('tourism: phone bottom bar and touch targets', () => {
-  test('bar items and tabs are at least 44px tall', async ({ page }) => {
+  // Changed with the map-first phone Explore: the bar is the only phone
+  // navigation (links and buttons), and the tab row is hidden below md.
+  test('bar items are at least 44px tall, and the tab row is hidden', async ({
+    page,
+  }) => {
     test.skip(!(await mobileCheck()), 'phone projects only');
     await open(page, '/tourism');
     const bar = page.getByRole('navigation', { name: 'Visit Aklan shortcuts' });
     await expect(bar).toBeVisible();
-    for (const link of await bar.getByRole('link').all())
-      expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    const tabs = page.getByRole('navigation', {
-      name: 'Visit Aklan',
-      exact: true,
-    });
-    for (const item of await tabs.locator('a, button').all())
+    for (const item of await bar.locator('a, button').all())
       expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(
+      page.getByRole('navigation', { name: 'Visit Aklan', exact: true })
+    ).toBeHidden();
     // Safe-area padding is applied to the bar.
     const pad = await bar.evaluate(el => getComputedStyle(el).paddingBottom);
     expect(pad).toBeDefined();

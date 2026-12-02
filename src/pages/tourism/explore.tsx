@@ -1,6 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { flushSync } from 'react-dom';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 
 import {
   ArrowRightIcon,
@@ -10,6 +18,7 @@ import {
   ExternalLinkIcon,
   InfoIcon,
   CompassIcon,
+  EllipsisVerticalIcon,
   LayersIcon,
   Minimize2Icon,
   PauseIcon,
@@ -82,11 +91,18 @@ import {
   LocationPill,
   Pill,
 } from './components/StatusPills';
-import { useBottomSheet } from './components/useBottomSheet';
+import { useBottomSheet, useMedia } from './components/useBottomSheet';
+import { OPEN_TRIP_EVENT } from './components/tourismNav';
 import ViewToggle from './components/ViewToggle';
 
 import { displayName } from '@/lib/tourism/displayName';
+import {
+  GESTURE_HINT_MS,
+  markGestureHintSeen,
+  shouldShowGestureHint,
+} from '@/lib/tourism/gestureHint';
 import { recordPhoto } from '@/lib/tourism/placeCards';
+import { phoneSheetSnap } from '@/lib/tourism/sheet';
 
 import {
   ALL_RECORDS,
@@ -149,6 +165,16 @@ const rise = (i: number) => ({
   animation: `explore-rise var(--dur-slow) var(--ease-out-expo) ${i * 60}ms both`,
 });
 
+// Focus rings, pressed scale and balanced headings for the whole page.
+const FOCUS_FX =
+  'motion-safe:[&_button:not(:disabled):active]:scale-[.97] [&_:is(h1,h2,h3)]:text-balance [&_:is(a,button,input,select):focus-visible]:outline-2 [&_:is(a,button,input,select):focus-visible]:outline-offset-2 [&_:is(a,button,input,select):focus-visible]:outline-[#1D4FB0]';
+// Phone layout (below Tailwind md) and its sheet over the bottom bar.
+const PHONE_QUERY = '(max-width: 767px)';
+const PHONE_PEEK_PX = 92;
+const PHONE_SHEET_HEADER_PX = 48;
+/** The tourism bottom bar's height (min-h-16), without the safe-area inset. */
+const BOTTOM_BAR_PX = 64;
+
 export default function TourismExplore() {
   const [params, setParams] = useSearchParams();
   const { advisories, status: advisoriesStatus } = useAdvisories();
@@ -160,6 +186,8 @@ export default function TourismExplore() {
   const sel = params.get('sel') ?? '';
   const from = params.get('from') ?? '';
   const to = params.get('to') ?? '';
+  // Phones (below md) get the map-first layout; see the phone block below.
+  const phone = useMedia(PHONE_QUERY);
 
   // Replace (not push) so filter and view changes don't flood history.
   // Two updates in one tick (say, arrival effects) must build on each other,
@@ -399,7 +427,7 @@ export default function TourismExplore() {
   // user picks a result below desktop width, bring the details into view and
   // move focus there so the change is noticed by touch and screen-reader users.
   const detailRef = useRef<HTMLElement>(null);
-  const bs = useBottomSheet(sheet, `${sel}|${town}`, detailRef);
+  const bs = useBottomSheet(sheet && !phone, `${sel}|${town}`, detailRef);
   // While the phone bottom sheet is up, keep focused elements from scrolling under it.
   useEffect(() => {
     if (!bs.visible) return;
@@ -713,9 +741,1184 @@ export default function TourismExplore() {
     return () => io.disconnect();
   }, []);
 
+  // ---- Phones (below md): map-first Explore ---------------------------------
+  // The map fills the screen between a slim header and the bottom bar; results
+  // and details live in a sheet over it. Tablets and desktops keep the layout
+  // below this block unchanged.
+  // The map fills the screen from its top edge down to the bottom bar.
+  const phoneMapRef = useRef<HTMLDivElement>(null);
+  const [mapTop, setMapTop] = useState(0);
+  useLayoutEffect(() => {
+    if (!phone) return;
+    const measure = () => {
+      const el = phoneMapRef.current;
+      if (el)
+        setMapTop(Math.round(el.getBoundingClientRect().top + window.scrollY));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [phone]);
+  const phoneSheetRef = useRef<HTMLElement>(null);
+  const showingDetail = selected !== null || (townInfo !== null && cardReady);
+  const ps = useBottomSheet(
+    phone,
+    `${view}|${sel}|${town}|${cardReady}`,
+    phoneSheetRef,
+    {
+      query: PHONE_QUERY,
+      peekPx: PHONE_PEEK_PX,
+      bottomPx: BOTTOM_BAR_PX,
+      headerPx: PHONE_SHEET_HEADER_PX,
+      initial: phoneSheetSnap(view, showingDetail),
+      name: view === 'map' && showingDetail ? 'Details sheet' : 'Results sheet',
+      // At full height the sheet stops at the map's top edge, under the header.
+      topPx: mapTop || undefined,
+    }
+  );
+  // A selection moves focus into the sheet, so it is noticed and reachable.
+  const prevPhoneSel = useRef(sel);
+  useEffect(() => {
+    if (phone && sel && sel !== prevPhoneSel.current)
+      phoneSheetRef.current?.focus({ preventScroll: true });
+    prevPhoneSel.current = sel;
+  }, [phone, sel]);
+  const [legendOpen, setLegendOpen] = useState(false);
+  const legendRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = legendRef.current;
+    if (!d) return;
+    if (legendOpen && !d.open) d.showModal();
+    if (!legendOpen && d.open) d.close();
+  }, [legendOpen]);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (!moreRef.current?.contains(e.target as Node)) setMoreOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) =>
+      e.key === 'Escape' && setMoreOpen(false);
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [moreOpen]);
+  // "Use two fingers to move the map": once per browser, touch screens only.
+  const coarse = useMedia('(pointer: coarse)');
+  const [hint, setHint] = useState(false);
+  useEffect(() => {
+    if (!phone || view !== 'map' || !shouldShowGestureHint(coarse, true))
+      return;
+    setHint(true);
+    markGestureHintSeen();
+  }, [phone, view, coarse]);
+  // Its own timer, so a re-run of the effect above can't cancel it.
+  useEffect(() => {
+    if (!hint) return;
+    const id = window.setTimeout(() => setHint(false), GESTURE_HINT_MS);
+    return () => window.clearTimeout(id);
+  }, [hint]);
+  // The bottom bar's My trip opens the trip tray (here, or after navigating here).
+  const location = useLocation();
+  const tripHandled = useRef('');
+  useEffect(() => {
+    const open = () => setTripOpen(true);
+    window.addEventListener(OPEN_TRIP_EVENT, open);
+    return () => window.removeEventListener(OPEN_TRIP_EVENT, open);
+  }, []);
+  useEffect(() => {
+    const st = location.state as { openTrip?: boolean } | null;
+    if (st?.openTrip && tripHandled.current !== location.key) {
+      tripHandled.current = location.key;
+      setTripOpen(true);
+    }
+  }, [location]);
+
+  const copyLink = () =>
+    navigator.clipboard
+      ?.writeText(window.location.href)
+      .then(() => showToast('Link copied'))
+      .catch(() =>
+        showToast("Couldn't copy. Copy the link from the address bar.")
+      );
+
+  // ---- Shared pieces: the same elements in the phone and desktop layouts ----
+  const mapEl = (
+    <AklanMap3D
+      intro={intro}
+      boundaries={SOURCES.boundaries}
+      townTier={townTier}
+      tierColors={TIER_COLOR}
+      colorMode={shade ? 'density' : 'town'}
+      townColors={TOWN_COLOR}
+      onHoverTown={setHoverTown}
+      tourMove={tourMove}
+      onUserMove={pauseTour}
+      onAreaMoved={b => !tour && setMovedTo(b)}
+      townCount={counts}
+      town={town}
+      pins={pins}
+      selected={selectedPin}
+      onTown={slug => {
+        stopTour();
+        update({ town: slug, sel: '' });
+      }}
+      onPin={id => {
+        pinTapped.current = true;
+        select(id);
+      }}
+      hoverId={hoverRec}
+      pulse={pulse}
+      townCentres={TOWN_CENTRES}
+      route={route}
+      fitRouteKey={fitRouteKey}
+      onLoadError={() => {
+        setMapFailed(true);
+        update({ view: 'list' });
+      }}
+      onSettled={setSettledTown}
+      onBackground={() => {
+        stopTour();
+        if (town || sel) update({ town: '', sel: '' });
+      }}
+      coverKey={phone ? ps.snap : undefined}
+      padBottom={phone ? ps.visible : undefined}
+    />
+  );
+  const tourControls = (
+    <>
+      {/* Tour controls: start, or pause/resume with a progress ring, and skip. */}
+      <div className='absolute top-3 right-3 z-[500] flex items-center gap-2'>
+        {tour && (
+          <button
+            type='button'
+            onClick={() => finishTour('skipped')}
+            className='surface-glass type-meta min-h-11 rounded-full px-3 font-semibold underline-offset-2 hover:underline'
+          >
+            Skip tour
+          </button>
+        )}
+        {tour ? (
+          <button
+            type='button'
+            aria-label={
+              tour.paused
+                ? `Resume tour, stop ${tour.step + 1} of ${MUNICIPALITIES.length}`
+                : `Pause tour, stop ${tour.step + 1} of ${MUNICIPALITIES.length}`
+            }
+            onClick={() =>
+              tour.paused ? setTour({ ...tour, paused: false }) : pauseTour()
+            }
+            className='bg-kapwa-bg-surface text-kapwa-text-strong relative flex h-12 w-12 items-center justify-center rounded-full shadow-elev-2'
+          >
+            <svg
+              aria-hidden='true'
+              viewBox='0 0 48 48'
+              className='absolute inset-0 -rotate-90'
+            >
+              <circle
+                cx='24'
+                cy='24'
+                r='21'
+                fill='none'
+                stroke='#D6E4FA'
+                strokeWidth='3'
+              />
+              <circle
+                key={tour.step}
+                cx='24'
+                cy='24'
+                r='21'
+                fill='none'
+                stroke='#1D4FB0'
+                strokeWidth='3'
+                strokeLinecap='round'
+                strokeDasharray={RING_LEN}
+                style={
+                  {
+                    '--ring-len': RING_LEN,
+                    animation: `tour-ring ${TOUR_STEP_MS}ms linear both`,
+                    animationPlayState: tour.paused ? 'paused' : 'running',
+                  } as React.CSSProperties
+                }
+              />
+            </svg>
+            {tour.paused ? (
+              <PlayIcon aria-hidden='true' className='h-4 w-4' />
+            ) : (
+              <PauseIcon aria-hidden='true' className='h-4 w-4' />
+            )}
+          </button>
+        ) : (
+          <button
+            type='button'
+            onClick={() => {
+              setTourDone(false);
+              goToStop(0);
+            }}
+            className='bg-kapwa-bg-surface text-kapwa-text-strong inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold shadow-elev-2'
+          >
+            <PlayIcon aria-hidden='true' className='h-4 w-4' />
+            Tour Aklan
+          </button>
+        )}
+      </div>
+    </>
+  );
+  const stopTitle = (
+    <>
+      {/* Stop title: cross-fades as the tour moves on. */}
+      {tour && (
+        <div className='pointer-events-none absolute top-[72px] left-1/2 z-[500] -translate-x-1/2 sm:top-3'>
+          <p
+            key={tour.step}
+            aria-live='polite'
+            className='surface-glass type-meta motion-safe:animate-[list-fade-in_var(--dur-base)_var(--ease-out-expo)_both] rounded-full px-3 py-1.5 font-semibold whitespace-nowrap'
+          >
+            <span className='text-kapwa-text-support'>
+              {tour.step + 1}/{MUNICIPALITIES.length} ·{' '}
+            </span>
+            {MUNICIPALITIES[tour.step].name}
+            {tour.paused ? ' · paused' : ''}
+          </p>
+        </div>
+      )}
+    </>
+  );
+  const planTrip = (
+    <>
+      {/* End of tour: next steps, no bookings. */}
+      {tourDone && !tour && (
+        <section
+          aria-labelledby='plan-trip'
+          className='surface-glass absolute inset-x-3 bottom-4 z-[510] p-4 motion-safe:animate-[explore-sheet-up_var(--dur-base)_var(--ease-out-expo)_both] sm:inset-x-auto sm:right-3 sm:w-80'
+        >
+          <div className='flex items-start justify-between gap-2'>
+            <h3
+              id='plan-trip'
+              ref={ctaRef}
+              tabIndex={-1}
+              className='type-title outline-none'
+            >
+              <CompassIcon
+                aria-hidden='true'
+                className='text-kapwa-text-brand mr-1.5 inline h-5 w-5 align-[-3px]'
+              />
+              Plan your trip
+            </h3>
+            <button
+              type='button'
+              aria-label='Close'
+              onClick={() => setTourDone(false)}
+              className='-mt-2 -mr-2 flex h-11 w-11 items-center justify-center rounded-full'
+            >
+              <XIcon aria-hidden='true' className='h-4 w-4' />
+            </button>
+          </div>
+          <p className='text-kapwa-text-support type-meta mt-1'>
+            {tourDone === 'done'
+              ? `You've seen all ${MUNICIPALITIES.length} municipalities. Next, look`
+              : 'Look'}{' '}
+            up where to stay and which festivals have dates.
+          </p>
+          <div className='mt-3 flex flex-wrap gap-2'>
+            <button
+              type='button'
+              onClick={() => {
+                setTourDone(false);
+                update({ layer: 'stay', view: 'list', sel: '' });
+              }}
+              className='bg-kapwa-bg-brand-default text-kapwa-text-inverse min-h-11 rounded-control px-3 text-sm font-bold'
+            >
+              Places to stay
+            </button>
+            <button
+              type='button'
+              onClick={() => {
+                setTourDone(false);
+                update({ layer: 'event', view: 'list', sel: '' });
+              }}
+              className='border-kapwa-border-weak min-h-11 rounded-control border px-3 text-sm font-bold'
+            >
+              Festivals
+            </button>
+          </div>
+        </section>
+      )}
+    </>
+  );
+  const legend = (
+    <div
+      role='group'
+      aria-label='Map legend'
+      className='border-kapwa-border-weak text-kapwa-text-support type-meta flex flex-wrap items-center gap-x-5 gap-y-2 border-t px-4 py-3'
+    >
+      {shade ? (
+        <span className='flex flex-wrap items-center gap-1.5'>
+          Fewer records
+          {TIER_COLOR.slice(1).map((c, i) => {
+            const t = i + 1;
+            const on = hoverTier === t;
+            return (
+              <span
+                key={c}
+                title={`${tierRange(t)} records`}
+                aria-hidden='true'
+                className={`h-2.5 w-5 origin-bottom rounded-[2px] transition-transform duration-(--dur-fast) ease-out-expo ${on ? 'scale-y-[1.8] ring-2 ring-[#0f234b] ring-offset-1' : ''}`}
+                style={{ background: c }}
+              />
+            );
+          })}
+          More
+          {hoverTown && (
+            <span className='text-kapwa-text-strong ml-1 font-semibold'>
+              {MUNICIPALITIES.find(m => m.slug === hoverTown)?.name}:{' '}
+              {hoverCount} record{hoverCount === 1 ? '' : 's'}
+            </span>
+          )}
+        </span>
+      ) : (
+        <span className='flex w-full flex-wrap items-center gap-x-1'>
+          <span className='text-kapwa-text-strong font-semibold'>
+            Municipalities
+          </span>
+          {MUNICIPALITIES.map(m => (
+            <button
+              key={m.slug}
+              type='button'
+              onClick={() => {
+                stopTour();
+                update({ town: m.slug, sel: '' });
+              }}
+              aria-pressed={town === m.slug}
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 transition-colors duration-(--dur-fast) ${hoverTown === m.slug || town === m.slug ? 'bg-kapwa-bg-brand-weak text-kapwa-text-strong font-semibold' : ''}`}
+            >
+              <span
+                aria-hidden='true'
+                className='h-3 w-3 rounded-[3px]'
+                style={{ background: TOWN_COLOR[m.slug] }}
+              />
+              {m.name}
+            </button>
+          ))}
+        </span>
+      )}
+      <span className='flex items-center gap-1.5'>
+        <LayerGlyph layer='stay' hollow />
+        Dashed outline = approximate location
+      </span>
+      {showNotices && noticeTowns.size > 0 && (
+        <span className='flex items-center gap-1.5'>
+          <span
+            aria-hidden='true'
+            className='border-kapwa-orange-700 h-4 w-4 rounded-full border-[3px]'
+          />
+          Orange ring = place in a town with an active notice
+        </span>
+      )}
+      <span className='flex items-center gap-1.5'>
+        <span
+          aria-hidden='true'
+          className='flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-[#1D4FB0] px-1 text-xs font-bold text-white shadow-elev-1'
+        >
+          12
+        </span>
+        Group of records, tap to expand
+      </span>
+      <span className='flex items-center gap-1.5'>
+        <span
+          aria-hidden='true'
+          className='h-3 w-5 rounded-sm border-2 border-[#1D4FB0] bg-[#D6E4FA]'
+        />
+        Selected municipality
+      </span>
+    </div>
+  );
+  const mapFailedNote = (
+    <>
+      {mapFailed && view === 'list' && (
+        <Card className='rounded-card p-0' hover={false}>
+          <EmptyState
+            tone='error'
+            title="The map didn't load"
+            body='Your connection may be slow, so we switched to the list. Everything is still here.'
+            action={{
+              label: 'Try the map again',
+              onClick: () => switchView('map'),
+            }}
+          />
+        </Card>
+      )}
+    </>
+  );
+  const resultsCard = (
+    <Card
+      className='overflow-hidden rounded-card p-0 [view-transition-name:explore-list]'
+      hover={false}
+    >
+      <h2
+        aria-live='polite'
+        className='text-kapwa-text-strong border-kapwa-border-weak type-title border-b px-4 pt-4 pb-3'
+      >
+        {listed.length} record{listed.length === 1 ? '' : 's'}
+        {area
+          ? ' in this map area'
+          : townInfo
+            ? ` in ${townInfo.name}`
+            : ' in Aklan'}
+      </h2>
+      {area && (
+        <p className='border-kapwa-border-weak type-meta flex items-center justify-between gap-2 border-b px-4 py-1'>
+          <span className='text-kapwa-text-strong inline-flex items-center gap-1.5 font-semibold'>
+            <SearchIcon aria-hidden='true' className='h-4 w-4' />
+            Only what is in the map area you searched
+          </span>
+          <button
+            type='button'
+            onClick={() => setArea(null)}
+            className='text-kapwa-text-brand min-h-11 font-semibold hover:underline'
+          >
+            Clear
+            <span className='sr-only'> map area</span>
+          </button>
+        </p>
+      )}
+      {area && listed.length === 0 && filtered.length > 0 && (
+        <p className='text-kapwa-text-support type-body px-4 py-6 text-center'>
+          Nothing here has a pin in that map area. Zoom out and search again, or
+          clear the area.
+        </p>
+      )}
+      {near && (
+        <p className='border-kapwa-border-weak type-meta flex items-center justify-between gap-2 border-b px-4 py-1'>
+          <span className='text-kapwa-text-strong inline-flex items-center gap-1.5 font-semibold'>
+            <LocateFixedIcon aria-hidden='true' className='h-4 w-4' />
+            Nearest to you first
+          </span>
+          <button
+            type='button'
+            onClick={() => setNear(null)}
+            className='text-kapwa-text-brand min-h-11 font-semibold hover:underline'
+          >
+            Clear
+            <span className='sr-only'> distance sort</span>
+          </button>
+        </p>
+      )}
+      {(layer === 'all' || layer === 'event') && (
+        <FestivalStrip
+          events={EVENTS}
+          today={today}
+          selected={pickedMonth}
+          onOpen={id => {
+            stopTour();
+            update({ sel: id });
+          }}
+          onSelect={m => {
+            update({ from: m?.from ?? '', to: m?.to ?? '', sel: '' });
+            if (m)
+              setPulse(p => ({
+                ids: EVENTS.filter(e => overlaps(e, m.from, m.to)).map(
+                  e => e.id
+                ),
+                key: (p?.key ?? 0) + 1,
+              }));
+          }}
+        />
+      )}
+      {filtered.length === 0 ? (
+        <EmptyState
+          title={empty!.title}
+          body={empty!.body}
+          action={{
+            label: empty!.action.label,
+            onClick: () => update({ ...empty!.action.patch, sel: '' }),
+          }}
+        />
+      ) : (
+        <div className='relative'>
+          <ul
+            ref={listRef}
+            key={filterKey}
+            className='grid gap-3 p-3 motion-safe:animate-[list-fade-in_150ms_linear_both] sm:grid-cols-2 lg:max-h-[70vh] lg:overflow-y-auto'
+          >
+            {visible.map(r => (
+              <li key={r.id}>
+                <RecordCard
+                  rec={r}
+                  selected={sel === r.id}
+                  onSelect={select}
+                  saved={tripSet.has(r.id)}
+                  onToggleSave={toggleSaved}
+                  onHover={setHoverRec}
+                  distance={
+                    near && r.lat != null && r.lon != null
+                      ? formatDistance(
+                          distanceKm(r, near)!,
+                          r.placement === 'approximate'
+                        )
+                      : undefined
+                  }
+                />
+              </li>
+            ))}
+          </ul>
+          {/* The previous results fade out over the new ones. */}
+          {ghost && (
+            <ul
+              aria-hidden='true'
+              inert
+              className='pointer-events-none absolute inset-x-0 top-0 grid max-h-full gap-3 overflow-hidden p-3 animate-[list-fade-out_150ms_linear_both] sm:grid-cols-2'
+            >
+              {ghost.map(r => (
+                <li key={r.id}>
+                  <RecordCard rec={r} selected={false} onSelect={() => {}} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {visible.length < listed.length && (
+        <div className='border-kapwa-border-weak border-t p-2'>
+          <button
+            type='button'
+            onClick={() => setPageSize(s => s + RESULTS_PAGE)}
+            className='text-kapwa-text-brand hover:bg-kapwa-bg-hover min-h-11 w-full rounded-control text-sm font-bold'
+          >
+            Show {Math.min(RESULTS_PAGE, listed.length - visible.length)} more (
+            {listed.length - visible.length} left)
+          </button>
+        </div>
+      )}
+    </Card>
+  );
+  const detailContent = (
+    <>
+      {selected ? (
+        <Card hover={false}>
+          <CardContent className='space-y-3 p-5'>
+            {selectedPhoto && (
+              <div className='-mx-5 -mt-5 mb-1 overflow-hidden rounded-t-card'>
+                <TourismImage image={selectedPhoto} layer={selected.layer} />
+              </div>
+            )}
+            <p className='text-kapwa-text-muted type-meta font-semibold tracking-wider uppercase'>
+              {LAYER_LABEL[selected.layer]}
+            </p>
+            <h2 className='text-kapwa-text-strong type-title'>
+              {displayName(selected.name)}
+            </h2>
+            <p className='text-kapwa-text-support type-body'>
+              {selected.description}
+            </p>
+            <dl className='type-meta space-y-2'>
+              {selected.layer === 'event' && (
+                <div className='flex flex-wrap items-center gap-2'>
+                  <dt className='font-semibold'>Date</dt>
+                  <dd>
+                    <DatePill rec={selected} />
+                  </dd>
+                </div>
+              )}
+              <div className='flex flex-wrap items-center gap-2'>
+                <dt className='font-semibold'>Location</dt>
+                <dd className='flex flex-wrap items-center gap-2'>
+                  <LocationPill placement={selected.placement} />
+                  {selected.placementNote && (
+                    <span className='text-kapwa-text-support'>
+                      {selected.placementNote}
+                    </span>
+                  )}
+                </dd>
+              </div>
+              {selected.location && (
+                <div>
+                  <dt className='inline font-semibold'>Location/barangay: </dt>
+                  <dd className='inline'>{selected.location}</dd>
+                </div>
+              )}
+              <div>
+                <dt className='inline font-semibold'>Last checked: </dt>
+                <dd className='inline'>
+                  {selected.dates?.lastCheckedAt ?? 'Not recorded'}
+                </dd>
+              </div>
+            </dl>
+            {selected.dates?.sourceUrl && (
+              <a
+                href={selected.dates.sourceUrl}
+                target='_blank'
+                rel='noreferrer'
+                className='text-kapwa-text-brand type-meta inline-flex items-center gap-1 font-semibold hover:underline'
+              >
+                Source{' '}
+                <ExternalLinkIcon aria-hidden='true' className='h-3 w-3' />
+              </a>
+            )}
+            <button
+              type='button'
+              onClick={() => update({ sel: '' })}
+              className='text-kapwa-text-support type-meta block underline'
+            >
+              Clear selection
+            </button>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {townInfo && cardReady && (
+        <Card
+          key={townInfo.slug}
+          hover={false}
+          className='rounded-card lg:motion-safe:animate-[explore-slide-in_var(--dur-base)_var(--ease-out-expo)_both]'
+        >
+          <CardContent className='space-y-4 p-5'>
+            <div>
+              <h2 className='text-kapwa-text-strong type-display'>
+                {townInfo.name}
+              </h2>
+              <p className='text-kapwa-text-support type-meta font-semibold'>
+                Municipality overview
+              </p>
+              {townInfo.overview && (
+                <p className='text-kapwa-text-support type-body mt-2'>
+                  {townInfo.overview.text}
+                </p>
+              )}
+            </div>
+            <ul className='divide-kapwa-border-weak border-kapwa-border-weak divide-y border-y'>
+              {(['place', 'event', 'stay', 'product'] as const).map(k => {
+                const n = ALL_RECORDS.filter(
+                  r => r.town === townInfo.slug && r.layer === k
+                ).length;
+                const Icon = LAYER_ICON[k];
+                return (
+                  <li key={k}>
+                    <button
+                      type='button'
+                      disabled={!n}
+                      aria-pressed={layer === k}
+                      onClick={() => update({ layer: k, sel: '' })}
+                      className={`flex min-h-12 w-full items-center transition-colors duration-(--dur-fast) justify-between gap-3 rounded-control px-2 py-3 text-left enabled:hover:bg-kapwa-bg-hover disabled:cursor-default ${layer === k ? 'bg-kapwa-bg-brand-weak' : ''}`}
+                    >
+                      <span className='text-kapwa-text-strong flex items-center gap-3 font-bold'>
+                        <Icon
+                          aria-hidden='true'
+                          className='text-kapwa-text-support h-6 w-6'
+                        />
+                        {LAYER_LABEL[k]}
+                      </span>
+                      <span className='text-kapwa-text-support type-meta'>
+                        {n
+                          ? `${n} record${n === 1 ? '' : 's'}`
+                          : 'No records yet'}
+                        {n ? (
+                          <ArrowRightIcon
+                            aria-hidden='true'
+                            className='text-kapwa-text-brand ml-2 inline h-4 w-4'
+                          />
+                        ) : null}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div>
+              <h3 className='text-kapwa-text-strong type-title'>Notices</h3>
+              {townNotices.length ? (
+                <ul className='type-body mt-2 space-y-2'>
+                  {townNotices.map(a => (
+                    <li key={a.id}>
+                      <AdvisoryKindPill kind={a.kind} />{' '}
+                      <strong>{a.title}</strong> · {a.issuer} · published{' '}
+                      {a.publishedAt}
+                      {a.endsAt ? ` · until ${a.endsAt}` : ''}
+                      <a
+                        href={a.sourceUrl}
+                        target='_blank'
+                        rel='noreferrer'
+                        className='text-kapwa-text-brand type-meta block hover:underline'
+                      >
+                        Source
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : advisoriesStatus === 'loading' ? (
+                <p className='text-kapwa-text-support type-body mt-2'>
+                  Checking for notices…
+                </p>
+              ) : (
+                <p className='text-kapwa-text-support type-body mt-2'>
+                  No verified notices published.
+                </p>
+              )}
+              {advisoriesStatus === 'fallback' && (
+                <p className='text-kapwa-text-muted type-meta mt-1'>
+                  Live notices couldn’t be loaded. Showing the last published
+                  list.
+                </p>
+              )}
+            </div>
+            <Link
+              to={`/tourism/${townInfo.slug}`}
+              className='text-kapwa-text-brand type-body inline-flex items-center gap-2 font-bold hover:underline'
+            >
+              View municipality page
+              <ArrowRightIcon aria-hidden='true' className='h-4 w-4' />
+            </Link>
+          </CardContent>
+        </Card>
+      )}
+
+      {!selected && !townInfo && (
+        <p className='text-kapwa-text-support type-body'>
+          Select a result on the map or in the list to see its details, source,
+          and location precision.
+        </p>
+      )}
+    </>
+  );
+  const sourcesSection = (
+    <section
+      aria-labelledby='sources-heading'
+      className='bg-kapwa-bg-surface border-kapwa-border-weak space-y-5 rounded-card border p-5 shadow-elev-1 sm:p-6'
+    >
+      <div className='bg-kapwa-bg-brand-weak text-kapwa-text-strong type-body flex gap-3 rounded-panel p-4'>
+        <InfoIcon
+          aria-hidden='true'
+          className='text-kapwa-text-brand mt-0.5 h-5 w-5 shrink-0'
+        />
+        <p>
+          <strong>Listings only.</strong> BetterAklan shows published records.
+          It does not take bookings or payments, and it does not guess dates.
+          Check with the venue or organiser before you travel.
+        </p>
+      </div>
+      <h2 id='sources-heading' className='text-kapwa-text-strong type-title'>
+        Information and sources
+      </h2>
+      <div className='grid gap-4 md:grid-cols-3'>
+        <div className='border-kapwa-border-weak space-y-2 rounded-panel border p-4'>
+          <h3 className='text-kapwa-text-strong type-meta font-bold tracking-wide uppercase'>
+            Where records come from
+          </h3>
+          <ul className='text-kapwa-text-support type-body space-y-3'>
+            <li>
+              Places, festivals and products:{' '}
+              <a
+                href='https://aklan.gov.ph/tourism/'
+                target='_blank'
+                rel='noreferrer'
+                className='text-kapwa-text-brand hover:underline'
+              >
+                Aklan Provincial Government Tourism pages
+              </a>
+            </li>
+            <li>
+              Accommodation:{' '}
+              <a
+                href='https://aklan.gov.ph/tourism/accommodation/'
+                target='_blank'
+                rel='noreferrer'
+                className='text-kapwa-text-brand hover:underline'
+              >
+                Provincial Government of Aklan
+              </a>
+            </li>
+            <li>Municipality boundaries: BetterAklan boundary file</li>
+          </ul>
+        </div>
+        <div className='border-kapwa-border-weak space-y-2 rounded-panel border p-4'>
+          <h3 className='text-kapwa-text-strong type-meta font-bold tracking-wide uppercase'>
+            Location precision
+          </h3>
+          <ul className='text-kapwa-text-support type-body space-y-3'>
+            <li className='flex flex-col items-start gap-1'>
+              <LocationPill placement='exact' />
+              Pinned at the published address.
+            </li>
+            <li className='flex flex-col items-start gap-1'>
+              <LocationPill placement='approximate' />
+              Placed by area or municipality; not exact.
+            </li>
+            <li className='flex flex-col items-start gap-1'>
+              <LocationPill placement='none' />
+              Listed, but not on the map.
+            </li>
+          </ul>
+        </div>
+        <div className='border-kapwa-border-weak space-y-2 rounded-panel border p-4'>
+          <h3 className='text-kapwa-text-strong type-meta font-bold tracking-wide uppercase'>
+            Dates and notices
+          </h3>
+          <ul className='text-kapwa-text-support type-body space-y-3'>
+            <li className='flex flex-col items-start gap-1'>
+              <Pill tone='ok' icon={CalendarCheckIcon}>
+                Confirmed date
+              </Pill>
+              Date from a cited source.
+            </li>
+            <li className='flex flex-col items-start gap-1'>
+              <Pill tone='warn' icon={CalendarClockIcon}>
+                Tentative · date
+              </Pill>
+              Source says the date may change.
+            </li>
+            <li className='flex flex-col items-start gap-1'>
+              <Pill tone='none' icon={CalendarX2Icon}>
+                {DATE_STATUS_LABEL.unavailable}
+              </Pill>
+              No source date. Never estimated.
+            </li>
+            <li>Notices appear only when verified, with issuer and source.</li>
+          </ul>
+        </div>
+      </div>
+      <p className='text-kapwa-text-muted type-meta'>
+        Last checked: Not recorded. Map data &copy; OpenStreetMap contributors.
+        Accommodation locations are geocoded from published addresses and may
+        not be exact.
+      </p>
+    </section>
+  );
+  const tripTrayEl = (
+    <TripTray
+      open={tripOpen}
+      onClose={() => setTripOpen(false)}
+      days={tripDays.map(d => d.map(id => BY_ID.get(id)!))}
+      onMove={(i, dir) => setTrip(moveStopInDays(tripDays, i, dir))}
+      onSetDay={(id, day) => setTrip(setStopDay(tripDays, id, day))}
+      onRemove={id => setTrip(removeStop(tripDays, id))}
+      onClear={() => setTrip([])}
+      onShowRoute={() => {
+        setTripOpen(false);
+        stopTour();
+        if (view !== 'map') switchView('map');
+        update({ town: '', sel: '' });
+        setFitRouteKey(k => k + 1);
+      }}
+      onShare={() => {
+        const url = new URL(window.location.pathname, window.location.origin);
+        url.searchParams.set('trip', serializeTripDays(tripDays));
+        url.searchParams.set('view', 'map');
+        shareLink(url.toString(), 'Trip link copied');
+      }}
+    />
+  );
+  const filtersSheetEl = (extra?: ReactNode) => (
+    <FiltersSheet
+      open={filtersOpen}
+      onClose={() => setFiltersOpen(false)}
+      town={town}
+      layer={layer}
+      from={from}
+      to={to}
+      towns={MUNICIPALITIES}
+      hasDated={HAS_DATED}
+      resultCount={filtered.length}
+      update={patch => {
+        stopTour();
+        update(patch);
+      }}
+      onClearAll={clearAll}
+    >
+      {extra}
+    </FiltersSheet>
+  );
+
+  if (phone)
+    return (
+      <div className={`${FOCUS_FX} relative`}>
+        {/* Slim header: search with Near me, Filters, and a menu for Copy link and Share. */}
+        <h1 className='sr-only'>Explore Aklan</h1>
+        <div className='relative z-[20] flex items-center gap-2 px-3 py-2'>
+          <div className='min-w-0 flex-1'>
+            <SearchBar
+              value={q}
+              onChange={v => update({ q: v, sel: '' })}
+              records={ALL_RECORDS}
+              towns={MUNICIPALITIES}
+              onPickRecord={r => {
+                stopTour();
+                update({ sel: r.id, town: r.town ?? '', q: '' });
+              }}
+              onPickTown={slug => {
+                stopTour();
+                update({ town: slug, sel: '', q: '' });
+              }}
+              onNearMe={nearMe}
+              locating={locating}
+            />
+          </div>
+          <button
+            type='button'
+            onClick={() => setFiltersOpen(true)}
+            aria-haspopup='dialog'
+            aria-label={
+              activeFilters
+                ? `Filters, ${activeFilters} active`
+                : 'Filters, none active'
+            }
+            className='bg-kapwa-bg-surface border-kapwa-border-weak text-kapwa-text-strong relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border shadow-elev-1'
+          >
+            <SlidersHorizontalIcon aria-hidden='true' className='h-5 w-5' />
+            {activeFilters > 0 && (
+              <span
+                aria-hidden='true'
+                className='bg-kapwa-bg-brand-default text-kapwa-text-inverse absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs'
+              >
+                {activeFilters}
+              </span>
+            )}
+          </button>
+          <div ref={moreRef} className='relative shrink-0'>
+            <button
+              type='button'
+              aria-label='Copy or share this view'
+              aria-expanded={moreOpen}
+              aria-controls='explore-more'
+              onClick={() => setMoreOpen(o => !o)}
+              className='bg-kapwa-bg-surface border-kapwa-border-weak text-kapwa-text-strong flex h-11 w-11 items-center justify-center rounded-full border shadow-elev-1'
+            >
+              <EllipsisVerticalIcon aria-hidden='true' className='h-5 w-5' />
+            </button>
+            {moreOpen && (
+              <div
+                id='explore-more'
+                className='bg-kapwa-bg-surface border-kapwa-border-weak absolute top-full right-0 z-[600] mt-2 w-48 rounded-card border p-1 shadow-elev-3'
+              >
+                <button
+                  type='button'
+                  onClick={() => {
+                    setMoreOpen(false);
+                    copyLink();
+                  }}
+                  className='text-kapwa-text-strong type-body hover:bg-kapwa-bg-hover flex min-h-11 w-full items-center gap-2 rounded-control px-3 font-semibold'
+                >
+                  <LinkIcon aria-hidden='true' className='h-4 w-4' />
+                  Copy link
+                </button>
+                <button
+                  type='button'
+                  onClick={() => {
+                    setMoreOpen(false);
+                    shareLink(window.location.href, 'Link copied');
+                  }}
+                  className='text-kapwa-text-strong type-body hover:bg-kapwa-bg-hover flex min-h-11 w-full items-center gap-2 rounded-control px-3 font-semibold'
+                >
+                  <Share2Icon aria-hidden='true' className='h-4 w-4' />
+                  Share view
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Full-height map, from the header down to the bottom bar. The zoom
+            controls and attribution sit above the sheet's peek row. */}
+        <div
+          ref={phoneMapRef}
+          onPointerDown={() => hint && setHint(false)}
+          className='relative isolate w-full overflow-hidden [&_.maplibregl-ctrl-bottom-right]:!mb-[96px] [&_.maplibregl-ctrl-group_button]:!h-11 [&_.maplibregl-ctrl-group_button]:!w-11'
+          style={{
+            height: `calc(100svh - ${mapTop}px - ${BOTTOM_BAR_PX}px - env(safe-area-inset-bottom, 0px))`,
+            minHeight: 280,
+          }}
+        >
+          {mapFailed ? (
+            <div className='bg-kapwa-bg-surface-raised flex h-full items-center justify-center p-6'>
+              {mapFailedNote}
+            </div>
+          ) : (
+            mapEl
+          )}
+
+          {/* Layer chips, the Legend and Search this area: one scrolling row. */}
+          <div
+            role='group'
+            aria-label='Map layers'
+            className='absolute inset-x-0 top-2 z-[500] flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]'
+          >
+            {(Object.keys(LAYER_COLOR) as (keyof typeof LAYER_COLOR)[]).map(
+              k => {
+                const on = !hiddenLayers.includes(k);
+                return (
+                  <button
+                    key={k}
+                    type='button'
+                    aria-pressed={on}
+                    onClick={() =>
+                      setHiddenLayers(h =>
+                        on ? [...h, k] : h.filter(x => x !== k)
+                      )
+                    }
+                    className={`type-meta inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 font-semibold whitespace-nowrap shadow-elev-1 ${on ? 'bg-kapwa-bg-surface border-kapwa-border-brand text-kapwa-text-strong' : 'bg-kapwa-bg-surface-raised border-kapwa-border-weak text-kapwa-text-support'}`}
+                  >
+                    <LayerGlyph layer={k} hollow={!on} />
+                    {LAYER_LABEL[k]}
+                  </button>
+                );
+              }
+            )}
+            <button
+              type='button'
+              aria-haspopup='dialog'
+              onClick={() => setLegendOpen(true)}
+              className='bg-kapwa-bg-surface border-kapwa-border-weak text-kapwa-text-strong type-meta inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 font-semibold shadow-elev-1'
+            >
+              <InfoIcon aria-hidden='true' className='h-4 w-4' />
+              Legend
+            </button>
+            {movedTo && !tour && (
+              <button
+                type='button'
+                onClick={() => {
+                  setArea(movedTo);
+                  setMovedTo(null);
+                  ps.setSnap('half');
+                }}
+                className='bg-kapwa-bg-surface border-kapwa-border-brand text-kapwa-text-brand type-meta inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 font-bold whitespace-nowrap shadow-elev-1'
+              >
+                <SearchIcon aria-hidden='true' className='h-4 w-4' />
+                Search this area
+              </button>
+            )}
+          </div>
+
+          {/* The tour's controls sit under the chip row, clear of the compass. */}
+          <div className='absolute top-12 right-14 left-0'>
+            <div className='relative'>{tourControls}</div>
+          </div>
+          {stopTitle}
+          {/* The end-of-tour card sits above the sheet. */}
+          <div
+            className='absolute inset-x-0'
+            style={{ bottom: ps.visible + 8 }}
+          >
+            <div className='relative'>{planTrip}</div>
+          </div>
+
+          {hint && (
+            <p
+              role='status'
+              className='type-body pointer-events-none absolute top-1/2 left-1/2 z-[520] w-max max-w-[80%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#0f234b]/90 px-4 py-2.5 text-center font-semibold text-white shadow-elev-3 motion-safe:animate-[list-fade-in_var(--dur-base)_linear_both]'
+            >
+              Use two fingers to move the map
+            </p>
+          )}
+        </div>
+
+        {/* Results and details: a sheet over the map, above the bottom bar. */}
+        <section
+          ref={phoneSheetRef}
+          tabIndex={-1}
+          aria-label={selected ? 'Details' : 'Results'}
+          data-map-cover=''
+          style={ps.sheetStyle}
+          className='bg-kapwa-bg-surface fixed inset-x-0 z-[35] flex flex-col rounded-t-card shadow-[0_-8px_24px_rgb(15_35_75/0.22)] outline-none transition-transform duration-(--dur-base) ease-out-expo motion-reduce:transition-none'
+        >
+          <button
+            type='button'
+            {...ps.handleProps}
+            aria-expanded={ps.snap !== 'peek'}
+            aria-controls='explore-sheet-body'
+            className='flex h-11 w-full shrink-0 cursor-grab touch-none items-center justify-center active:cursor-grabbing'
+          >
+            <span
+              aria-hidden='true'
+              className='bg-kapwa-border-strong h-1.5 w-10 rounded-full'
+            />
+          </button>
+          <div className='flex h-12 shrink-0 items-center justify-between gap-2 px-3'>
+            <p
+              aria-live='polite'
+              className='text-kapwa-text-strong type-body min-w-0 truncate font-semibold'
+            >
+              {view === 'map' && selected
+                ? displayName(selected.name)
+                : `${listed.length} record${listed.length === 1 ? '' : 's'}${area ? ' in this map area' : townInfo ? ` in ${townInfo.name}` : ''}`}
+            </p>
+            <ViewToggle view={view} onChange={switchView} />
+          </div>
+          <div
+            id='explore-sheet-body'
+            inert={ps.bodyInert}
+            style={ps.bodyStyle}
+            className='space-y-3 overflow-y-auto overscroll-contain px-3 pb-3'
+          >
+            {view === 'map' && showingDetail && detailContent}
+            {(view === 'list' || !selected) && (
+              <>
+                {resultsCard}
+                {sourcesSection}
+              </>
+            )}
+          </div>
+        </section>
+
+        <dialog
+          ref={legendRef}
+          aria-labelledby='legend-title'
+          onClose={() => setLegendOpen(false)}
+          onClick={e => {
+            if (e.target === e.currentTarget) setLegendOpen(false);
+          }}
+          className='bg-kapwa-bg-surface text-kapwa-text-strong m-0 mt-auto max-h-[85vh] w-full max-w-none rounded-t-card p-0 shadow-elev-3 backdrop:bg-[#0f234b]/40'
+        >
+          <div className='space-y-2 p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]'>
+            <div className='flex items-center justify-between'>
+              <h2 id='legend-title' className='type-title'>
+                Map legend
+              </h2>
+              <button
+                type='button'
+                aria-label='Close legend'
+                onClick={() => setLegendOpen(false)}
+                className='-mr-2 flex h-11 w-11 items-center justify-center rounded-full'
+              >
+                <XIcon aria-hidden='true' className='h-5 w-5' />
+              </button>
+            </div>
+            {legend}
+          </div>
+        </dialog>
+        {tripTrayEl}
+        {filtersSheetEl(
+          (layer === 'all' || layer === 'event') && (
+            <FestivalSeason
+              month={pickedMonth ? Number(pickedMonth.slice(5, 7)) : 0}
+              counts={seasonCounts}
+              onChange={pickSeason}
+            />
+          )
+        )}
+        <div role='status' aria-live='polite' className='sr-only'>
+          {toast?.text}
+        </div>
+        {toast && (
+          <div
+            key={toast.n}
+            aria-hidden='true'
+            style={{ bottom: ps.visible + BOTTOM_BAR_PX + 16 }}
+            className='type-meta fixed left-1/2 z-50 inline-flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#0f234b] px-4 py-2.5 font-semibold text-white shadow-elev-3 motion-safe:animate-[toast-in_var(--dur-base)_var(--ease-out-expo)_both]'
+          >
+            <Share2Icon className='h-4 w-4' />
+            {toast.text}
+          </div>
+        )}
+      </div>
+    );
+
   return (
     <div
-      className={`motion-safe:[&_button:not(:disabled):active]:scale-[.97] [&_:is(h1,h2,h3)]:text-balance [&_:is(a,button,input,select):focus-visible]:outline-2 [&_:is(a,button,input,select):focus-visible]:outline-offset-2 [&_:is(a,button,input,select):focus-visible]:outline-[#1D4FB0] space-y-6 ${intro ? '' : 'animate-in fade-in duration-(--dur-slow) ease-out-expo motion-reduce:animate-none'} ${bs.active ? '' : 'pb-8'}`}
+      className={`${FOCUS_FX} space-y-6 ${intro ? '' : 'animate-in fade-in duration-(--dur-slow) ease-out-expo motion-reduce:animate-none'} ${bs.active ? '' : 'pb-8'}`}
       style={bs.active ? { paddingBottom: bs.visible + 16 } : undefined}
     >
       <header
@@ -856,44 +2059,8 @@ export default function TourismExplore() {
           <ViewToggle view={view} onChange={switchView} />
         </div>
       </div>
-      <TripTray
-        open={tripOpen}
-        onClose={() => setTripOpen(false)}
-        days={tripDays.map(d => d.map(id => BY_ID.get(id)!))}
-        onMove={(i, dir) => setTrip(moveStopInDays(tripDays, i, dir))}
-        onSetDay={(id, day) => setTrip(setStopDay(tripDays, id, day))}
-        onRemove={id => setTrip(removeStop(tripDays, id))}
-        onClear={() => setTrip([])}
-        onShowRoute={() => {
-          setTripOpen(false);
-          stopTour();
-          if (view !== 'map') switchView('map');
-          update({ town: '', sel: '' });
-          setFitRouteKey(k => k + 1);
-        }}
-        onShare={() => {
-          const url = new URL(window.location.pathname, window.location.origin);
-          url.searchParams.set('trip', serializeTripDays(tripDays));
-          url.searchParams.set('view', 'map');
-          shareLink(url.toString(), 'Trip link copied');
-        }}
-      />
-      <FiltersSheet
-        open={filtersOpen}
-        onClose={() => setFiltersOpen(false)}
-        town={town}
-        layer={layer}
-        from={from}
-        to={to}
-        towns={MUNICIPALITIES}
-        hasDated={HAS_DATED}
-        resultCount={filtered.length}
-        update={patch => {
-          stopTour();
-          update(patch);
-        }}
-        onClearAll={clearAll}
-      />
+      {tripTrayEl}
+      {filtersSheetEl()}
 
       {!empty && (filters.from || filters.to) && filtered.some(hasNoDate) && (
         <p className='text-kapwa-text-muted type-meta'>
@@ -910,44 +2077,7 @@ export default function TourismExplore() {
               hover={false}
             >
               <div className='relative isolate h-[55vh] min-h-[320px] w-full sm:h-[62vh] sm:min-h-[360px] lg:h-[70vh] [&_.maplibregl-ctrl-group_button]:!h-11 [&_.maplibregl-ctrl-group_button]:!w-11'>
-                <AklanMap3D
-                  intro={intro}
-                  boundaries={SOURCES.boundaries}
-                  townTier={townTier}
-                  tierColors={TIER_COLOR}
-                  colorMode={shade ? 'density' : 'town'}
-                  townColors={TOWN_COLOR}
-                  onHoverTown={setHoverTown}
-                  tourMove={tourMove}
-                  onUserMove={pauseTour}
-                  onAreaMoved={b => !tour && setMovedTo(b)}
-                  townCount={counts}
-                  town={town}
-                  pins={pins}
-                  selected={selectedPin}
-                  onTown={slug => {
-                    stopTour();
-                    update({ town: slug, sel: '' });
-                  }}
-                  onPin={id => {
-                    pinTapped.current = true;
-                    select(id);
-                  }}
-                  hoverId={hoverRec}
-                  pulse={pulse}
-                  townCentres={TOWN_CENTRES}
-                  route={route}
-                  fitRouteKey={fitRouteKey}
-                  onLoadError={() => {
-                    setMapFailed(true);
-                    update({ view: 'list' });
-                  }}
-                  onSettled={setSettledTown}
-                  onBackground={() => {
-                    stopTour();
-                    if (town || sel) update({ town: '', sel: '' });
-                  }}
-                />
+                {mapEl}
 
                 {/* Layer panel: show or hide each pin type and the shading; it
                     minimizes to a small pill so the map stays clear. */}
@@ -1061,162 +2191,9 @@ export default function TourismExplore() {
                   </div>
                 )}
 
-                {/* Tour controls: start, or pause/resume with a progress ring, and skip. */}
-                <div className='absolute top-3 right-3 z-[500] flex items-center gap-2'>
-                  {tour && (
-                    <button
-                      type='button'
-                      onClick={() => finishTour('skipped')}
-                      className='surface-glass type-meta min-h-11 rounded-full px-3 font-semibold underline-offset-2 hover:underline'
-                    >
-                      Skip tour
-                    </button>
-                  )}
-                  {tour ? (
-                    <button
-                      type='button'
-                      aria-label={
-                        tour.paused
-                          ? `Resume tour, stop ${tour.step + 1} of ${MUNICIPALITIES.length}`
-                          : `Pause tour, stop ${tour.step + 1} of ${MUNICIPALITIES.length}`
-                      }
-                      onClick={() =>
-                        tour.paused
-                          ? setTour({ ...tour, paused: false })
-                          : pauseTour()
-                      }
-                      className='bg-kapwa-bg-surface text-kapwa-text-strong relative flex h-12 w-12 items-center justify-center rounded-full shadow-elev-2'
-                    >
-                      <svg
-                        aria-hidden='true'
-                        viewBox='0 0 48 48'
-                        className='absolute inset-0 -rotate-90'
-                      >
-                        <circle
-                          cx='24'
-                          cy='24'
-                          r='21'
-                          fill='none'
-                          stroke='#D6E4FA'
-                          strokeWidth='3'
-                        />
-                        <circle
-                          key={tour.step}
-                          cx='24'
-                          cy='24'
-                          r='21'
-                          fill='none'
-                          stroke='#1D4FB0'
-                          strokeWidth='3'
-                          strokeLinecap='round'
-                          strokeDasharray={RING_LEN}
-                          style={
-                            {
-                              '--ring-len': RING_LEN,
-                              animation: `tour-ring ${TOUR_STEP_MS}ms linear both`,
-                              animationPlayState: tour.paused
-                                ? 'paused'
-                                : 'running',
-                            } as React.CSSProperties
-                          }
-                        />
-                      </svg>
-                      {tour.paused ? (
-                        <PlayIcon aria-hidden='true' className='h-4 w-4' />
-                      ) : (
-                        <PauseIcon aria-hidden='true' className='h-4 w-4' />
-                      )}
-                    </button>
-                  ) : (
-                    <button
-                      type='button'
-                      onClick={() => {
-                        setTourDone(false);
-                        goToStop(0);
-                      }}
-                      className='bg-kapwa-bg-surface text-kapwa-text-strong inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold shadow-elev-2'
-                    >
-                      <PlayIcon aria-hidden='true' className='h-4 w-4' />
-                      Tour Aklan
-                    </button>
-                  )}
-                </div>
-
-                {/* Stop title: cross-fades as the tour moves on. */}
-                {tour && (
-                  <div className='pointer-events-none absolute top-[72px] left-1/2 z-[500] -translate-x-1/2 sm:top-3'>
-                    <p
-                      key={tour.step}
-                      aria-live='polite'
-                      className='surface-glass type-meta motion-safe:animate-[list-fade-in_var(--dur-base)_var(--ease-out-expo)_both] rounded-full px-3 py-1.5 font-semibold whitespace-nowrap'
-                    >
-                      <span className='text-kapwa-text-support'>
-                        {tour.step + 1}/{MUNICIPALITIES.length} ·{' '}
-                      </span>
-                      {MUNICIPALITIES[tour.step].name}
-                      {tour.paused ? ' · paused' : ''}
-                    </p>
-                  </div>
-                )}
-
-                {/* End of tour: next steps, no bookings. */}
-                {tourDone && !tour && (
-                  <section
-                    aria-labelledby='plan-trip'
-                    className='surface-glass absolute inset-x-3 bottom-4 z-[510] p-4 motion-safe:animate-[explore-sheet-up_var(--dur-base)_var(--ease-out-expo)_both] sm:inset-x-auto sm:right-3 sm:w-80'
-                  >
-                    <div className='flex items-start justify-between gap-2'>
-                      <h3
-                        id='plan-trip'
-                        ref={ctaRef}
-                        tabIndex={-1}
-                        className='type-title outline-none'
-                      >
-                        <CompassIcon
-                          aria-hidden='true'
-                          className='text-kapwa-text-brand mr-1.5 inline h-5 w-5 align-[-3px]'
-                        />
-                        Plan your trip
-                      </h3>
-                      <button
-                        type='button'
-                        aria-label='Close'
-                        onClick={() => setTourDone(false)}
-                        className='-mt-2 -mr-2 flex h-11 w-11 items-center justify-center rounded-full'
-                      >
-                        <XIcon aria-hidden='true' className='h-4 w-4' />
-                      </button>
-                    </div>
-                    <p className='text-kapwa-text-support type-meta mt-1'>
-                      {tourDone === 'done'
-                        ? `You've seen all ${MUNICIPALITIES.length} municipalities. Next, look`
-                        : 'Look'}{' '}
-                      up where to stay and which festivals have dates.
-                    </p>
-                    <div className='mt-3 flex flex-wrap gap-2'>
-                      <button
-                        type='button'
-                        onClick={() => {
-                          setTourDone(false);
-                          update({ layer: 'stay', view: 'list', sel: '' });
-                        }}
-                        className='bg-kapwa-bg-brand-default text-kapwa-text-inverse min-h-11 rounded-control px-3 text-sm font-bold'
-                      >
-                        Places to stay
-                      </button>
-                      <button
-                        type='button'
-                        onClick={() => {
-                          setTourDone(false);
-                          update({ layer: 'event', view: 'list', sel: '' });
-                        }}
-                        className='border-kapwa-border-weak min-h-11 rounded-control border px-3 text-sm font-bold'
-                      >
-                        Festivals
-                      </button>
-                    </div>
-                  </section>
-                )}
+                {tourControls}
+                {stopTitle}
+                {planTrip}
 
                 <div
                   key={selected?.id ?? town}
@@ -1241,252 +2218,13 @@ export default function TourismExplore() {
                   onChange={pickSeason}
                 />
               )}
-              <div
-                role='group'
-                aria-label='Map legend'
-                className='border-kapwa-border-weak text-kapwa-text-support type-meta flex flex-wrap items-center gap-x-5 gap-y-2 border-t px-4 py-3'
-              >
-                {shade ? (
-                  <span className='flex flex-wrap items-center gap-1.5'>
-                    Fewer records
-                    {TIER_COLOR.slice(1).map((c, i) => {
-                      const t = i + 1;
-                      const on = hoverTier === t;
-                      return (
-                        <span
-                          key={c}
-                          title={`${tierRange(t)} records`}
-                          aria-hidden='true'
-                          className={`h-2.5 w-5 origin-bottom rounded-[2px] transition-transform duration-(--dur-fast) ease-out-expo ${on ? 'scale-y-[1.8] ring-2 ring-[#0f234b] ring-offset-1' : ''}`}
-                          style={{ background: c }}
-                        />
-                      );
-                    })}
-                    More
-                    {hoverTown && (
-                      <span className='text-kapwa-text-strong ml-1 font-semibold'>
-                        {MUNICIPALITIES.find(m => m.slug === hoverTown)?.name}:{' '}
-                        {hoverCount} record{hoverCount === 1 ? '' : 's'}
-                      </span>
-                    )}
-                  </span>
-                ) : (
-                  <span className='flex w-full flex-wrap items-center gap-x-1'>
-                    <span className='text-kapwa-text-strong font-semibold'>
-                      Municipalities
-                    </span>
-                    {MUNICIPALITIES.map(m => (
-                      <button
-                        key={m.slug}
-                        type='button'
-                        onClick={() => {
-                          stopTour();
-                          update({ town: m.slug, sel: '' });
-                        }}
-                        aria-pressed={town === m.slug}
-                        className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 transition-colors duration-(--dur-fast) ${hoverTown === m.slug || town === m.slug ? 'bg-kapwa-bg-brand-weak text-kapwa-text-strong font-semibold' : ''}`}
-                      >
-                        <span
-                          aria-hidden='true'
-                          className='h-3 w-3 rounded-[3px]'
-                          style={{ background: TOWN_COLOR[m.slug] }}
-                        />
-                        {m.name}
-                      </button>
-                    ))}
-                  </span>
-                )}
-                <span className='flex items-center gap-1.5'>
-                  <LayerGlyph layer='stay' hollow />
-                  Dashed outline = approximate location
-                </span>
-                {showNotices && noticeTowns.size > 0 && (
-                  <span className='flex items-center gap-1.5'>
-                    <span
-                      aria-hidden='true'
-                      className='border-kapwa-orange-700 h-4 w-4 rounded-full border-[3px]'
-                    />
-                    Orange ring = place in a town with an active notice
-                  </span>
-                )}
-                <span className='flex items-center gap-1.5'>
-                  <span
-                    aria-hidden='true'
-                    className='flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-[#1D4FB0] px-1 text-xs font-bold text-white shadow-elev-1'
-                  >
-                    12
-                  </span>
-                  Group of records, tap to expand
-                </span>
-                <span className='flex items-center gap-1.5'>
-                  <span
-                    aria-hidden='true'
-                    className='h-3 w-5 rounded-sm border-2 border-[#1D4FB0] bg-[#D6E4FA]'
-                  />
-                  Selected municipality
-                </span>
-              </div>
+              {legend}
             </Card>
           ) : null}
 
           {/* Results: always rendered so keyboard users can reach them in both views. */}
-          {mapFailed && view === 'list' && (
-            <Card className='rounded-card p-0' hover={false}>
-              <EmptyState
-                tone='error'
-                title="The map didn't load"
-                body='Your connection may be slow, so we switched to the list. Everything is still here.'
-                action={{
-                  label: 'Try the map again',
-                  onClick: () => switchView('map'),
-                }}
-              />
-            </Card>
-          )}
-          <Card
-            className='overflow-hidden rounded-card p-0 [view-transition-name:explore-list]'
-            hover={false}
-          >
-            <h2
-              aria-live='polite'
-              className='text-kapwa-text-strong border-kapwa-border-weak type-title border-b px-4 pt-4 pb-3'
-            >
-              {listed.length} record{listed.length === 1 ? '' : 's'}
-              {area
-                ? ' in this map area'
-                : townInfo
-                  ? ` in ${townInfo.name}`
-                  : ' in Aklan'}
-            </h2>
-            {area && (
-              <p className='border-kapwa-border-weak type-meta flex items-center justify-between gap-2 border-b px-4 py-1'>
-                <span className='text-kapwa-text-strong inline-flex items-center gap-1.5 font-semibold'>
-                  <SearchIcon aria-hidden='true' className='h-4 w-4' />
-                  Only what is in the map area you searched
-                </span>
-                <button
-                  type='button'
-                  onClick={() => setArea(null)}
-                  className='text-kapwa-text-brand min-h-11 font-semibold hover:underline'
-                >
-                  Clear
-                  <span className='sr-only'> map area</span>
-                </button>
-              </p>
-            )}
-            {area && listed.length === 0 && filtered.length > 0 && (
-              <p className='text-kapwa-text-support type-body px-4 py-6 text-center'>
-                Nothing here has a pin in that map area. Zoom out and search
-                again, or clear the area.
-              </p>
-            )}
-            {near && (
-              <p className='border-kapwa-border-weak type-meta flex items-center justify-between gap-2 border-b px-4 py-1'>
-                <span className='text-kapwa-text-strong inline-flex items-center gap-1.5 font-semibold'>
-                  <LocateFixedIcon aria-hidden='true' className='h-4 w-4' />
-                  Nearest to you first
-                </span>
-                <button
-                  type='button'
-                  onClick={() => setNear(null)}
-                  className='text-kapwa-text-brand min-h-11 font-semibold hover:underline'
-                >
-                  Clear
-                  <span className='sr-only'> distance sort</span>
-                </button>
-              </p>
-            )}
-            {(layer === 'all' || layer === 'event') && (
-              <FestivalStrip
-                events={EVENTS}
-                today={today}
-                selected={pickedMonth}
-                onOpen={id => {
-                  stopTour();
-                  update({ sel: id });
-                }}
-                onSelect={m => {
-                  update({ from: m?.from ?? '', to: m?.to ?? '', sel: '' });
-                  if (m)
-                    setPulse(p => ({
-                      ids: EVENTS.filter(e => overlaps(e, m.from, m.to)).map(
-                        e => e.id
-                      ),
-                      key: (p?.key ?? 0) + 1,
-                    }));
-                }}
-              />
-            )}
-            {filtered.length === 0 ? (
-              <EmptyState
-                title={empty!.title}
-                body={empty!.body}
-                action={{
-                  label: empty!.action.label,
-                  onClick: () => update({ ...empty!.action.patch, sel: '' }),
-                }}
-              />
-            ) : (
-              <div className='relative'>
-                <ul
-                  ref={listRef}
-                  key={filterKey}
-                  className='grid gap-3 p-3 motion-safe:animate-[list-fade-in_150ms_linear_both] sm:grid-cols-2 lg:max-h-[70vh] lg:overflow-y-auto'
-                >
-                  {visible.map(r => (
-                    <li key={r.id}>
-                      <RecordCard
-                        rec={r}
-                        selected={sel === r.id}
-                        onSelect={select}
-                        saved={tripSet.has(r.id)}
-                        onToggleSave={toggleSaved}
-                        onHover={setHoverRec}
-                        distance={
-                          near && r.lat != null && r.lon != null
-                            ? formatDistance(
-                                distanceKm(r, near)!,
-                                r.placement === 'approximate'
-                              )
-                            : undefined
-                        }
-                      />
-                    </li>
-                  ))}
-                </ul>
-                {/* The previous results fade out over the new ones. */}
-                {ghost && (
-                  <ul
-                    aria-hidden='true'
-                    inert
-                    className='pointer-events-none absolute inset-x-0 top-0 grid max-h-full gap-3 overflow-hidden p-3 animate-[list-fade-out_150ms_linear_both] sm:grid-cols-2'
-                  >
-                    {ghost.map(r => (
-                      <li key={r.id}>
-                        <RecordCard
-                          rec={r}
-                          selected={false}
-                          onSelect={() => {}}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
-            {visible.length < listed.length && (
-              <div className='border-kapwa-border-weak border-t p-2'>
-                <button
-                  type='button'
-                  onClick={() => setPageSize(s => s + RESULTS_PAGE)}
-                  className='text-kapwa-text-brand hover:bg-kapwa-bg-hover min-h-11 w-full rounded-control text-sm font-bold'
-                >
-                  Show {Math.min(RESULTS_PAGE, listed.length - visible.length)}{' '}
-                  more ({listed.length - visible.length} left)
-                </button>
-              </div>
-            )}
-          </Card>
+          {mapFailedNote}
+          {resultsCard}
         </div>
 
         {/* Detail / quick view */}
@@ -1519,307 +2257,12 @@ export default function TourismExplore() {
                 : 'space-y-4'
             }
           >
-            {selected ? (
-              <Card hover={false}>
-                <CardContent className='space-y-3 p-5'>
-                  {selectedPhoto && (
-                    <div className='-mx-5 -mt-5 mb-1 overflow-hidden rounded-t-card'>
-                      <TourismImage
-                        image={selectedPhoto}
-                        layer={selected.layer}
-                      />
-                    </div>
-                  )}
-                  <p className='text-kapwa-text-muted type-meta font-semibold tracking-wider uppercase'>
-                    {LAYER_LABEL[selected.layer]}
-                  </p>
-                  <h2 className='text-kapwa-text-strong type-title'>
-                    {displayName(selected.name)}
-                  </h2>
-                  <p className='text-kapwa-text-support type-body'>
-                    {selected.description}
-                  </p>
-                  <dl className='type-meta space-y-2'>
-                    {selected.layer === 'event' && (
-                      <div className='flex flex-wrap items-center gap-2'>
-                        <dt className='font-semibold'>Date</dt>
-                        <dd>
-                          <DatePill rec={selected} />
-                        </dd>
-                      </div>
-                    )}
-                    <div className='flex flex-wrap items-center gap-2'>
-                      <dt className='font-semibold'>Location</dt>
-                      <dd className='flex flex-wrap items-center gap-2'>
-                        <LocationPill placement={selected.placement} />
-                        {selected.placementNote && (
-                          <span className='text-kapwa-text-support'>
-                            {selected.placementNote}
-                          </span>
-                        )}
-                      </dd>
-                    </div>
-                    {selected.location && (
-                      <div>
-                        <dt className='inline font-semibold'>
-                          Location/barangay:{' '}
-                        </dt>
-                        <dd className='inline'>{selected.location}</dd>
-                      </div>
-                    )}
-                    <div>
-                      <dt className='inline font-semibold'>Last checked: </dt>
-                      <dd className='inline'>
-                        {selected.dates?.lastCheckedAt ?? 'Not recorded'}
-                      </dd>
-                    </div>
-                  </dl>
-                  {selected.dates?.sourceUrl && (
-                    <a
-                      href={selected.dates.sourceUrl}
-                      target='_blank'
-                      rel='noreferrer'
-                      className='text-kapwa-text-brand type-meta inline-flex items-center gap-1 font-semibold hover:underline'
-                    >
-                      Source{' '}
-                      <ExternalLinkIcon
-                        aria-hidden='true'
-                        className='h-3 w-3'
-                      />
-                    </a>
-                  )}
-                  <button
-                    type='button'
-                    onClick={() => update({ sel: '' })}
-                    className='text-kapwa-text-support type-meta block underline'
-                  >
-                    Clear selection
-                  </button>
-                </CardContent>
-              </Card>
-            ) : null}
-
-            {townInfo && cardReady && (
-              <Card
-                key={townInfo.slug}
-                hover={false}
-                className='rounded-card lg:motion-safe:animate-[explore-slide-in_var(--dur-base)_var(--ease-out-expo)_both]'
-              >
-                <CardContent className='space-y-4 p-5'>
-                  <div>
-                    <h2 className='text-kapwa-text-strong type-display'>
-                      {townInfo.name}
-                    </h2>
-                    <p className='text-kapwa-text-support type-meta font-semibold'>
-                      Municipality overview
-                    </p>
-                    {townInfo.overview && (
-                      <p className='text-kapwa-text-support type-body mt-2'>
-                        {townInfo.overview.text}
-                      </p>
-                    )}
-                  </div>
-                  <ul className='divide-kapwa-border-weak border-kapwa-border-weak divide-y border-y'>
-                    {(['place', 'event', 'stay', 'product'] as const).map(k => {
-                      const n = ALL_RECORDS.filter(
-                        r => r.town === townInfo.slug && r.layer === k
-                      ).length;
-                      const Icon = LAYER_ICON[k];
-                      return (
-                        <li key={k}>
-                          <button
-                            type='button'
-                            disabled={!n}
-                            aria-pressed={layer === k}
-                            onClick={() => update({ layer: k, sel: '' })}
-                            className={`flex min-h-12 w-full items-center transition-colors duration-(--dur-fast) justify-between gap-3 rounded-control px-2 py-3 text-left enabled:hover:bg-kapwa-bg-hover disabled:cursor-default ${layer === k ? 'bg-kapwa-bg-brand-weak' : ''}`}
-                          >
-                            <span className='text-kapwa-text-strong flex items-center gap-3 font-bold'>
-                              <Icon
-                                aria-hidden='true'
-                                className='text-kapwa-text-support h-6 w-6'
-                              />
-                              {LAYER_LABEL[k]}
-                            </span>
-                            <span className='text-kapwa-text-support type-meta'>
-                              {n
-                                ? `${n} record${n === 1 ? '' : 's'}`
-                                : 'No records yet'}
-                              {n ? (
-                                <ArrowRightIcon
-                                  aria-hidden='true'
-                                  className='text-kapwa-text-brand ml-2 inline h-4 w-4'
-                                />
-                              ) : null}
-                            </span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  <div>
-                    <h3 className='text-kapwa-text-strong type-title'>
-                      Notices
-                    </h3>
-                    {townNotices.length ? (
-                      <ul className='type-body mt-2 space-y-2'>
-                        {townNotices.map(a => (
-                          <li key={a.id}>
-                            <AdvisoryKindPill kind={a.kind} />{' '}
-                            <strong>{a.title}</strong> · {a.issuer} · published{' '}
-                            {a.publishedAt}
-                            {a.endsAt ? ` · until ${a.endsAt}` : ''}
-                            <a
-                              href={a.sourceUrl}
-                              target='_blank'
-                              rel='noreferrer'
-                              className='text-kapwa-text-brand type-meta block hover:underline'
-                            >
-                              Source
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : advisoriesStatus === 'loading' ? (
-                      <p className='text-kapwa-text-support type-body mt-2'>
-                        Checking for notices…
-                      </p>
-                    ) : (
-                      <p className='text-kapwa-text-support type-body mt-2'>
-                        No verified notices published.
-                      </p>
-                    )}
-                    {advisoriesStatus === 'fallback' && (
-                      <p className='text-kapwa-text-muted type-meta mt-1'>
-                        Live notices couldn’t be loaded. Showing the last
-                        published list.
-                      </p>
-                    )}
-                  </div>
-                  <Link
-                    to={`/tourism/${townInfo.slug}`}
-                    className='text-kapwa-text-brand type-body inline-flex items-center gap-2 font-bold hover:underline'
-                  >
-                    View municipality page
-                    <ArrowRightIcon aria-hidden='true' className='h-4 w-4' />
-                  </Link>
-                </CardContent>
-              </Card>
-            )}
-
-            {!selected && !townInfo && (
-              <p className='text-kapwa-text-support type-body'>
-                Select a result on the map or in the list to see its details,
-                source, and location precision.
-              </p>
-            )}
+            {detailContent}
           </div>
         </aside>
       </div>
 
-      <section
-        aria-labelledby='sources-heading'
-        className='bg-kapwa-bg-surface border-kapwa-border-weak space-y-5 rounded-card border p-5 shadow-elev-1 sm:p-6'
-      >
-        <div className='bg-kapwa-bg-brand-weak text-kapwa-text-strong type-body flex gap-3 rounded-panel p-4'>
-          <InfoIcon
-            aria-hidden='true'
-            className='text-kapwa-text-brand mt-0.5 h-5 w-5 shrink-0'
-          />
-          <p>
-            <strong>Listings only.</strong> BetterAklan shows published records.
-            It does not take bookings or payments, and it does not guess dates.
-            Check with the venue or organiser before you travel.
-          </p>
-        </div>
-        <h2 id='sources-heading' className='text-kapwa-text-strong type-title'>
-          Information and sources
-        </h2>
-        <div className='grid gap-4 md:grid-cols-3'>
-          <div className='border-kapwa-border-weak space-y-2 rounded-panel border p-4'>
-            <h3 className='text-kapwa-text-strong type-meta font-bold tracking-wide uppercase'>
-              Where records come from
-            </h3>
-            <ul className='text-kapwa-text-support type-body space-y-3'>
-              <li>
-                Places, festivals and products:{' '}
-                <a
-                  href='https://aklan.gov.ph/tourism/'
-                  target='_blank'
-                  rel='noreferrer'
-                  className='text-kapwa-text-brand hover:underline'
-                >
-                  Aklan Provincial Government Tourism pages
-                </a>
-              </li>
-              <li>
-                Accommodation:{' '}
-                <a
-                  href='https://aklan.gov.ph/tourism/accommodation/'
-                  target='_blank'
-                  rel='noreferrer'
-                  className='text-kapwa-text-brand hover:underline'
-                >
-                  Provincial Government of Aklan
-                </a>
-              </li>
-              <li>Municipality boundaries: BetterAklan boundary file</li>
-            </ul>
-          </div>
-          <div className='border-kapwa-border-weak space-y-2 rounded-panel border p-4'>
-            <h3 className='text-kapwa-text-strong type-meta font-bold tracking-wide uppercase'>
-              Location precision
-            </h3>
-            <ul className='text-kapwa-text-support type-body space-y-3'>
-              <li className='flex flex-col items-start gap-1'>
-                <LocationPill placement='exact' />
-                Pinned at the published address.
-              </li>
-              <li className='flex flex-col items-start gap-1'>
-                <LocationPill placement='approximate' />
-                Placed by area or municipality; not exact.
-              </li>
-              <li className='flex flex-col items-start gap-1'>
-                <LocationPill placement='none' />
-                Listed, but not on the map.
-              </li>
-            </ul>
-          </div>
-          <div className='border-kapwa-border-weak space-y-2 rounded-panel border p-4'>
-            <h3 className='text-kapwa-text-strong type-meta font-bold tracking-wide uppercase'>
-              Dates and notices
-            </h3>
-            <ul className='text-kapwa-text-support type-body space-y-3'>
-              <li className='flex flex-col items-start gap-1'>
-                <Pill tone='ok' icon={CalendarCheckIcon}>
-                  Confirmed date
-                </Pill>
-                Date from a cited source.
-              </li>
-              <li className='flex flex-col items-start gap-1'>
-                <Pill tone='warn' icon={CalendarClockIcon}>
-                  Tentative · date
-                </Pill>
-                Source says the date may change.
-              </li>
-              <li className='flex flex-col items-start gap-1'>
-                <Pill tone='none' icon={CalendarX2Icon}>
-                  {DATE_STATUS_LABEL.unavailable}
-                </Pill>
-                No source date. Never estimated.
-              </li>
-              <li>
-                Notices appear only when verified, with issuer and source.
-              </li>
-            </ul>
-          </div>
-        </div>
-        <p className='text-kapwa-text-muted type-meta'>
-          Last checked: Not recorded. Map data &copy; OpenStreetMap
-          contributors. Accommodation locations are geocoded from published
-          addresses and may not be exact.
-        </p>
-      </section>
+      {sourcesSection}
       {toggleOffscreen && (
         <div
           className='fixed left-1/2 z-[45] -translate-x-1/2 motion-safe:animate-[list-fade-in_var(--dur-fast)_linear_both]'

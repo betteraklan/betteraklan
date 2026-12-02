@@ -1,4 +1,5 @@
 import { expect, test } from '../test-config';
+import { mobileCheck } from '../utils/device';
 
 // Links from the tourism pages into Explore, using Explore's own URL params.
 // Each test follows a real link and checks Explore opens on the right thing.
@@ -86,6 +87,12 @@ test.describe('tourism: links into Explore', () => {
   }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/tourism/explore?town=kalibo&view=list');
+    // Changed with the map-first phone Explore: on phones, Copy link sits in
+    // the header's menu.
+    if (await mobileCheck())
+      await page
+        .getByRole('button', { name: 'Copy or share this view' })
+        .click();
     const copy = page.getByRole('button', { name: 'Copy link' });
     await expect(copy).toBeVisible();
     await copy.click();

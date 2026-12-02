@@ -11,6 +11,11 @@ import TourismTabs from './components/TourismTabs';
  */
 export default function TourismPageLayout() {
   const location = useLocation();
+  // Phones show Explore edge to edge (map-first); tablets and up are unchanged.
+  const explore = /\/tourism\/explore\/?$/.test(location.pathname);
+  const flush = explore
+    ? ' max-md:min-h-0 max-md:rounded-none max-md:border-0 max-md:p-0 max-md:shadow-none'
+    : '';
 
   // Links that pass { scrollToContent: true } land on the content, clear of
   // the sticky nav and tab row.
@@ -43,8 +48,12 @@ export default function TourismPageLayout() {
         Skip to content
       </a>
       <TourismTabs />
-      <div className='bg-kapwa-bg-surface min-h-screen'>
-        <div className='container mx-auto py-6 sm:px-4 md:py-8'>
+      <div
+        className={`bg-kapwa-bg-surface min-h-screen${explore ? ' max-md:min-h-0' : ''}`}
+      >
+        <div
+          className={`container mx-auto py-6 sm:px-4 md:py-8${explore ? ' max-md:py-0' : ''}`}
+        >
           <main
             id='tourism-main'
             tabIndex={-1}
@@ -52,7 +61,7 @@ export default function TourismPageLayout() {
           >
             <div
               id='layout-content'
-              className='border-kapwa-border-weak bg-kapwa-bg-surface min-h-[50vh] rounded-2xl border p-4 shadow-sm md:p-8'
+              className={`border-kapwa-border-weak bg-kapwa-bg-surface min-h-[50vh] rounded-2xl border p-4 shadow-sm md:p-8${flush}`}
             >
               <Outlet />
             </div>
