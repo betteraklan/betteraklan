@@ -95,7 +95,8 @@ export default function TourismTabs() {
   return (
     <div
       ref={wrapRef}
-      className='bg-kapwa-bg-surface border-kapwa-border-weak sticky z-30 border-b shadow-elev-1'
+      // Phones use the bottom bar instead (one navigation, map-first Explore).
+      className='bg-kapwa-bg-surface border-kapwa-border-weak sticky z-30 hidden border-b shadow-elev-1 md:block'
       style={{ top }}
     >
       <nav aria-label='Visit Aklan' className='container mx-auto sm:px-4'>

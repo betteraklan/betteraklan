@@ -40,8 +40,42 @@ export const STAY_LINKS = [
   { label: 'All stays on the map', to: '/tourism/explore?layer=stay&view=map' },
 ];
 
-/** Phone bottom bar: four top-level destinations, all direct links. */
-export const BOTTOM_ITEMS: TabId[] = ['overview', 'things', 'festivals', 'map'];
+/**
+ * Phone bottom bar, the only tourism navigation below md (the tab row hides).
+ * Stay opens the Where to stay links; My trip opens the trip tray.
+ */
+export type BottomId = 'explore' | 'places' | 'stay' | 'trip';
+export interface BottomItem {
+  id: BottomId;
+  label: string;
+  /** A link; items without one are buttons. */
+  to?: string;
+}
+export const BOTTOM_ITEMS: BottomItem[] = [
+  { id: 'explore', label: 'Explore', to: '/tourism/explore?view=map' },
+  {
+    id: 'places',
+    label: 'Places',
+    to: '/tourism/explore?layer=place&view=list',
+  },
+  { id: 'stay', label: 'Stay' },
+  { id: 'trip', label: 'My trip' },
+];
+
+/** Explore listens for this to open the trip tray (the bar's My trip). */
+export const OPEN_TRIP_EVENT = 'tourism:open-trip';
+
+/** The bottom bar item that matches a URL, or null when none does. */
+export function activeBottom(
+  pathname: string,
+  search: string
+): BottomId | null {
+  const tab = activeTab(pathname, search);
+  if (tab === 'stay') return 'stay';
+  if (tab === 'things') return 'places';
+  if (tab === 'map' || tab === 'festivals') return 'explore';
+  return null;
+}
 
 /** The tab that matches a URL, or null when none does. */
 export function activeTab(pathname: string, search: string): TabId | null {
@@ -59,9 +93,9 @@ export function activeTab(pathname: string, search: string): TabId | null {
   return null;
 }
 
-/** The phone bottom bar is hidden on Explore, which has its own bottom sheet. */
+/** The phone bottom bar shows on every tourism page, Explore included. */
 export const showBottomBar = (pathname: string) =>
-  !pathname.replace(/\/+$/, '').endsWith('/tourism/explore');
+  /^\/tourism(\/|$)/.test(pathname);
 
 /**
  * Overview hero category chips. The data has no category field and Explore's

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  activeBottom,
   activeTab,
   BOTTOM_ITEMS,
   showBottomBar,
@@ -53,12 +54,35 @@ describe('tourism tabs', () => {
     );
   });
 
-  it('bottom bar has four direct links and hides on Explore', () => {
-    expect(BOTTOM_ITEMS).toHaveLength(4);
-    for (const id of BOTTOM_ITEMS)
-      expect(TABS.find(t => t.id === id)?.to).toBeTruthy();
-    expect(showBottomBar('/tourism/explore')).toBe(false);
+  // Changed with the map-first phone Explore: the bar is the only phone
+  // navigation, shows on Explore too, and holds Explore, Places, Stay, My trip.
+  it('bottom bar: Explore, Places, Stay, My trip, on every tourism page', () => {
+    expect(BOTTOM_ITEMS.map(i => i.label)).toEqual([
+      'Explore',
+      'Places',
+      'Stay',
+      'My trip',
+    ]);
+    // The links go to existing tab URLs; Stay and My trip are buttons.
+    for (const i of BOTTOM_ITEMS.filter(i => i.to))
+      expect(TABS.map(t => t.to)).toContain(i.to);
+    expect(BOTTOM_ITEMS.filter(i => !i.to).map(i => i.id)).toEqual([
+      'stay',
+      'trip',
+    ]);
+    expect(showBottomBar('/tourism/explore')).toBe(true);
     expect(showBottomBar('/tourism/kalibo')).toBe(true);
     expect(showBottomBar('/tourism')).toBe(true);
+    expect(showBottomBar('/services')).toBe(false);
+  });
+
+  it('bottom bar highlights the matching item', () => {
+    expect(activeBottom('/tourism/explore', '?view=map')).toBe('explore');
+    expect(activeBottom('/tourism/explore', '?layer=event')).toBe('explore');
+    expect(activeBottom('/tourism/explore', '?layer=place')).toBe('places');
+    expect(activeBottom('/tourism/explore', '?layer=stay')).toBe('stay');
+    expect(activeBottom('/tourism/accommodations/boracay', '')).toBe('stay');
+    expect(activeBottom('/tourism', '')).toBeNull();
+    expect(activeBottom('/tourism/kalibo', '')).toBeNull();
   });
 });

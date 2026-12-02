@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 
@@ -61,19 +61,50 @@ describe('TourismTabs', () => {
 });
 
 describe('TourismBottomBar', () => {
-  it('shows four labelled links on tourism pages', () => {
+  // Changed with the map-first phone Explore: Explore and Places are links,
+  // Stay and My trip are buttons, and the bar shows on Explore too.
+  it('shows Explore, Places, Stay and My trip on tourism pages', () => {
     at('/tourism/kalibo', <TourismBottomBar />);
     const bar = screen.getByRole('navigation', {
       name: 'Visit Aklan shortcuts',
     });
-    expect(bar.querySelectorAll('a')).toHaveLength(4);
+    expect([...bar.querySelectorAll('a')].map(a => a.textContent)).toEqual([
+      'Explore',
+      'Places',
+    ]);
+    expect(
+      within(bar)
+        .getByRole('button', { name: 'Stay' })
+        .getAttribute('aria-expanded')
+    ).toBe('false');
+    expect(
+      within(bar).getByRole('button', { name: /^My trip, \d+ stops?$/ })
+    ).toBeTruthy();
     expect(bar.className).toContain('safe-area-inset-bottom');
   });
 
-  it('is hidden on Explore', () => {
+  it('Stay opens both accommodation pages and stays on the map', () => {
+    at('/tourism/kalibo', <TourismBottomBar />);
+    const stay = screen.getByRole('button', { name: 'Stay' });
+    fireEvent.click(stay);
+    expect(stay.getAttribute('aria-expanded')).toBe('true');
+    const links = screen
+      .getAllByRole('link')
+      .map(a => a.getAttribute('href'))
+      .filter(h => h?.includes('stay') || h?.includes('accommodations'));
+    expect(links).toEqual(
+      expect.arrayContaining([
+        '/tourism/accommodations/boracay',
+        '/tourism/accommodations/mainland',
+        '/tourism/explore?layer=stay&view=map',
+      ])
+    );
+  });
+
+  it('is shown on Explore, where it is the only phone navigation', () => {
     at('/tourism/explore?view=map', <TourismBottomBar />);
     expect(
-      screen.queryByRole('navigation', { name: 'Visit Aklan shortcuts' })
-    ).toBeNull();
+      screen.getByRole('navigation', { name: 'Visit Aklan shortcuts' })
+    ).toBeTruthy();
   });
 });
