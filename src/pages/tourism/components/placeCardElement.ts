@@ -82,6 +82,8 @@ export function buildPlaceCard(
     img.src = d.photo.src;
     img.alt = d.photo.alt;
     img.loading = 'lazy';
+    // Some demo images load from other sites: send them no referrer.
+    img.referrerPolicy = 'no-referrer';
     img.decoding = 'async';
     img.width = 300;
     img.height = 168;

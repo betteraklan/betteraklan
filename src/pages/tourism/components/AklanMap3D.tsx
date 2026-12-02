@@ -51,7 +51,7 @@ export interface MapPin {
   notice?: boolean;
   /** Town name for the place card (zoomed in). */
   townName?: string | null;
-  /** Licensed photo for the place card, from tourism-images.json; null for the layer tile. */
+  /** Photo for the place card (see recordPhoto in placeCards.ts); null for the layer tile. */
   photo?: CardPhoto | null;
 }
 

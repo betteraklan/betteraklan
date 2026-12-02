@@ -37,6 +37,25 @@ export function cardPhotoFor(recordId?: string | null): CardPhoto | null {
   return { src, alt: e.alt, credit: e.credit };
 }
 
+/**
+ * The photo a record's card shows: its licensed photo when there is one,
+ * otherwise the record's own image (the demo cover images in
+ * municipalities.json, owner's decision 2026-12-02). Many of those have no
+ * established reuse rights, as their credits say; the credit is always shown.
+ * Either way, only an image with a src, an alt text and a credit is used.
+ */
+export function recordPhoto(rec: {
+  recordId?: string | null;
+  image?: { src?: string; alt?: string; credit?: string } | null;
+}): CardPhoto | null {
+  const licensed = cardPhotoFor(rec.recordId);
+  if (licensed) return licensed;
+  const i = rec.image;
+  return i?.src && i.alt && i.credit
+    ? { src: i.src, alt: i.alt, credit: i.credit }
+    : null;
+}
+
 export interface CardCandidate {
   id: string;
   lat: number;

@@ -12,6 +12,7 @@ import {
   cardPhotoFor,
   layoutCards,
   pickPlaceCards,
+  recordPhoto,
   type CardCandidate,
 } from './placeCards';
 
@@ -184,5 +185,37 @@ describe('layoutCards', () => {
     );
     expect(out).toEqual(['high', 'low']);
     expect(boxesOverlap(box(0, 0), box(100, 0))).toBe(false);
+  });
+});
+
+describe('recordPhoto: licensed first, then the record’s own image', () => {
+  const own = { src: '/tourism/x.jpg', alt: 'X, Town', credit: 'Someone' };
+
+  it('prefers the licensed photo when there is one', () => {
+    expect(recordPhoto({ recordId: 'AKL-036', image: own })!.src).toBe(
+      '/tourism/AKL-036-600.webp'
+    );
+  });
+
+  it('otherwise uses the record’s own image, with its credit', () => {
+    expect(recordPhoto({ recordId: 'AKL-002', image: own })).toEqual(own);
+    expect(recordPhoto({ image: own })).toEqual(own);
+  });
+
+  it('needs src, alt and credit, or there is no photo (the tile)', () => {
+    expect(recordPhoto({ image: { ...own, credit: '' } })).toBeNull();
+    expect(recordPhoto({ image: { ...own, alt: '' } })).toBeNull();
+    expect(recordPhoto({ image: null })).toBeNull();
+    expect(recordPhoto({})).toBeNull();
+  });
+
+  it('gives most real records a photo now (real data)', () => {
+    const shown = ALL_RECORDS.filter(r => r.layer !== 'stay');
+    const n = shown.filter(r => recordPhoto(r)).length;
+    expect(n).toBeGreaterThan(100);
+    for (const r of shown) {
+      const p = recordPhoto(r);
+      if (p) expect([p.src, p.alt, p.credit].every(Boolean)).toBe(true);
+    }
   });
 });
