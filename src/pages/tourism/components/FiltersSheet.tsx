@@ -17,6 +17,8 @@ interface Props {
   resultCount: number;
   update: (patch: Record<string, string>) => void;
   onClearAll: () => void;
+  /** Extra controls under the heading (the phone puts the festival season here). */
+  children?: React.ReactNode;
 }
 
 /**
@@ -36,6 +38,7 @@ export default function FiltersSheet({
   resultCount,
   update,
   onClearAll,
+  children,
 }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -70,6 +73,7 @@ export default function FiltersSheet({
             <XIcon aria-hidden='true' className='h-5 w-5' />
           </button>
         </div>
+        {children}
 
         <label className='type-meta block font-semibold'>
           Municipality

@@ -16,6 +16,7 @@ import {
   rubberBand,
   type Snap,
   SNAP_ORDER,
+  tapSnap,
 } from '@/lib/tourism/sheet';
 
 /** Grab handle height: the 44px touch target. */
@@ -35,7 +36,7 @@ const SNAP_LABEL: Record<Snap, string> = {
   full: 'full height',
 };
 
-function useMedia(query: string) {
+export function useMedia(query: string) {
   const [match, setMatch] = useState(() => window.matchMedia(query).matches);
   useEffect(() => {
     const mq = window.matchMedia(query);
@@ -66,17 +67,42 @@ function useBottomInset() {
   return inset;
 }
 
+export interface SheetOptions {
+  /** Where the sheet is active (default: below `lg`). */
+  query?: string;
+  /** Visible height at peek (default 128). */
+  peekPx?: number;
+  /**
+   * Height of a bar fixed below the sheet (the phone bottom bar). The sheet
+   * then sits on top of it, and the bar keeps the safe-area inset.
+   */
+  bottomPx?: number;
+  /** Rows always shown under the handle (excluded from the scroll area). */
+  headerPx?: number;
+  /** Snap to open at when `resetKey` changes (default half). */
+  initial?: Snap;
+  /** What the handle calls the sheet (default "Details sheet"). */
+  name?: string;
+  /**
+   * Highest the sheet may reach, from the top of the viewport (default: just
+   * under the site's sticky nav). The phone keeps its search header in view.
+   */
+  topPx?: number;
+}
+
 /**
  * Phone bottom sheet with peek / half / full snaps, velocity-aware dragging on
- * the grab handle and rubber-banding past either end. Inactive above `lg`.
- * `resetKey` reopens the sheet at half height when the content changes.
+ * the grab handle and rubber-banding past either end. Inactive above `lg`
+ * unless `options.query` says otherwise. `resetKey` reopens the sheet (at
+ * half, or `options.initial`) when the content changes.
  */
 export function useBottomSheet(
   wanted: boolean,
   resetKey: string,
-  ref: RefObject<HTMLElement | null>
+  ref: RefObject<HTMLElement | null>,
+  options: SheetOptions = {}
 ) {
-  const phone = useMedia('(max-width: 1023px)');
+  const phone = useMedia(options.query ?? '(max-width: 1023px)');
   const active = wanted && phone;
   const inset = useBottomInset();
   const [vh, setVh] = useState(() => window.innerHeight);
@@ -91,17 +117,26 @@ export function useBottomSheet(
     return () => window.removeEventListener('resize', on);
   }, []);
 
+  const peekPx = options.peekPx ?? PEEK_PX;
+  const onBar = options.bottomPx != null;
+  // Space taken below the sheet, and the sheet's own safe-area padding.
+  const reserve = onBar ? options.bottomPx! + inset : 0;
+  const pad = onBar ? 0 : inset;
   const heights = useMemo<Record<Snap, number>>(() => {
-    const full = Math.max(vh - nav - TOP_GAP_PX, PEEK_PX + inset);
+    const top = options.topPx ?? nav + TOP_GAP_PX;
+    const full = Math.max(vh - top - reserve, peekPx + pad);
     return {
-      peek: PEEK_PX + inset,
-      half: Math.min(full, Math.round(vh * 0.5) + inset),
+      peek: peekPx + pad,
+      half: Math.min(full, Math.round((vh - reserve) * 0.5) + pad),
       full,
     };
-  }, [vh, nav, inset]);
+  }, [vh, nav, reserve, peekPx, pad, options.topPx]);
 
-  const [snap, setSnap] = useState<Snap>('half');
-  useEffect(() => setSnap('half'), [resetKey]);
+  const initial = options.initial ?? 'half';
+  const [snap, setSnap] = useState<Snap>(initial);
+  // Only a new resetKey reopens the sheet; `initial` is read at that moment.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => setSnap(initial), [resetKey]);
 
   const offset = (visible: number) => `translateY(${heights.full - visible}px)`;
   const place = (visible: number, animate: boolean) => {
@@ -153,7 +188,7 @@ export function useBottomSheet(
   };
 
   const handleProps = {
-    'aria-label': `Details sheet, ${SNAP_LABEL[snap]}. Press to resize, or use the up and down arrow keys.`,
+    'aria-label': `${options.name ?? 'Details sheet'}, ${SNAP_LABEL[snap]}. Press to resize, or use the up and down arrow keys.`,
     onPointerDown(e: PointerEvent<HTMLButtonElement>) {
       e.currentTarget.setPointerCapture(e.pointerId);
       drag.current = {
@@ -197,7 +232,7 @@ export function useBottomSheet(
     },
     onClick(e: MouseEvent<HTMLButtonElement>) {
       if (e.timeStamp - dragEndedAt.current < 300) return;
-      settle(snap === 'full' ? 'peek' : snap === 'peek' ? 'half' : 'full');
+      settle(tapSnap(snap));
     },
     onKeyDown(e: KeyboardEvent<HTMLButtonElement>) {
       if (e.key === 'ArrowUp') {
@@ -206,6 +241,9 @@ export function useBottomSheet(
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
         step(-1);
+      } else if (e.key === 'Escape' && snap !== 'peek') {
+        e.preventDefault();
+        settle('peek');
       }
     },
   };
@@ -217,15 +255,24 @@ export function useBottomSheet(
     /** Visible sheet height, for page padding below the content. */
     visible: active ? heights[snap] : 0,
     sheetStyle: active
-      ? {
-          height: heights.full,
-          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-        }
+      ? onBar
+        ? {
+            height: heights.full,
+            bottom: `calc(${options.bottomPx}px + env(safe-area-inset-bottom, 0px))`,
+          }
+        : {
+            height: heights.full,
+            paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+          }
       : undefined,
     /** Scroll area height under the handle at the current snap. */
     bodyStyle: active
-      ? { maxHeight: heights[snap] - HANDLE_PX - inset }
+      ? {
+          maxHeight: heights[snap] - HANDLE_PX - (options.headerPx ?? 0) - pad,
+        }
       : undefined,
+    /** Moves the sheet to a snap (for controls inside it). */
+    setSnap: settle,
     /** Content is inert at peek so hidden controls can't take focus. */
     bodyInert: active && snap === 'peek',
     /** Focus moving into a collapsed sheet opens it to half. */
