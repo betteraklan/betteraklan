@@ -10,8 +10,19 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 
 import { aklanHour, skyWash } from '@/lib/tourism/atmosphere';
 import { applyGoogleLike } from '@/lib/tourism/mapStyle';
+import {
+  type Box,
+  CARD_GAP,
+  CARD_H,
+  CARD_W,
+  CARD_ZOOM,
+  type CardPhoto,
+  layoutCards,
+  pickPlaceCards,
+} from '@/lib/tourism/placeCards';
 
 import { addPinIcons } from './pinIcons';
+import { buildPlaceCard } from './placeCardElement';
 
 import type { Layer } from '@/lib/tourism/explore';
 import type { BoundaryFeature } from '@/lib/tourism/geo';
@@ -38,6 +49,10 @@ export interface MapPin {
   label: string;
   /** A place in a town with a live notice (the Notices layer): drawn with a ring. */
   notice?: boolean;
+  /** Town name for the place card (zoomed in). */
+  townName?: string | null;
+  /** Licensed photo for the place card, from tourism-images.json; null for the layer tile. */
+  photo?: CardPhoto | null;
 }
 
 interface Props {
@@ -87,6 +102,8 @@ interface Props {
    * selected (default: the whole province). Pass a stable value.
    */
   view?: [[number, number], [number, number]] | null;
+  /** Zoomed in, draw a card with photo and name above each visible pin (default on). */
+  placeCards?: boolean;
 }
 
 // Free vector basemap (OpenMapTiles schema, includes building heights). No API key.
@@ -241,6 +258,7 @@ export default function AklanMap3D({
   onBackground,
   onSettled,
   view = null,
+  placeCards = true,
 }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
@@ -1200,6 +1218,148 @@ export default function AklanMap3D({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, pulse?.key]);
 
+  // Place cards: zoomed in to CARD_ZOOM or closer, a card above each visible
+  // pin (best first, capped; see placeCards.ts). They come from `pins`, the
+  // same filtered list the pin layer draws. Cards sit above their pin, so no
+  // pin is ever covered by its own card and the pin layer stays as it is.
+  const pinsRef = useRef(pins);
+  pinsRef.current = pins;
+  const selectedIdRef = useRef<string | null>(null);
+  selectedIdRef.current = selected?.id ?? null;
+  const redrawCards = useRef<() => void>(() => {});
+  // Ids with a card on screen: the selected pin's popup steps aside for its card.
+  const [cardIds, setCardIds] = useState<string[]>([]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map || !placeCards) return;
+    const cards = new Map<
+      string,
+      {
+        pin: MapPin;
+        el: HTMLDivElement;
+        marker: maplibregl.Marker;
+        setSelected: (on: boolean) => void;
+      }
+    >();
+    const publish = () => {
+      const ids = [...cards.keys()].sort();
+      setCardIds(prev => (prev.join() === ids.join() ? prev : ids));
+    };
+    const drop = (id: string) => {
+      cards.get(id)?.marker.remove();
+      cards.delete(id);
+    };
+    const redraw = () => {
+      // No work while the tab is hidden; visibilitychange redraws on return.
+      if (document.hidden) return;
+      // Records cluster up to CLUSTER_MAX_ZOOM, so cards start past it.
+      if (map.getZoom() < Math.max(CARD_ZOOM, CLUSTER_MAX_ZOOM + 1)) {
+        for (const id of [...cards.keys()]) drop(id);
+        publish();
+        return;
+      }
+      const b = map.getBounds();
+      const c = map.getCenter();
+      const selectedId = selectedIdRef.current;
+      const picked = pickPlaceCards(pinsRef.current, {
+        zoom: map.getZoom(),
+        bounds: [
+          [b.getWest(), b.getSouth()],
+          [b.getEast(), b.getNorth()],
+        ],
+        center: { lat: c.lat, lon: c.lng },
+        selectedId,
+      });
+      // Keep clear of the map's controls (zoom, attribution) and of the
+      // page's overlays on the map (layers panel, tour, Search this area).
+      const box = map.getContainer();
+      const cr = box.getBoundingClientRect();
+      const rel = (r: DOMRect): Box => ({
+        x: r.left - cr.left,
+        y: r.top - cr.top,
+        w: r.width,
+        h: r.height,
+      });
+      const blocked = [
+        ...box.querySelectorAll('.maplibregl-ctrl'),
+        ...Array.from(box.parentElement?.children ?? []).filter(
+          n => n !== box && n.querySelector('button, a, input, select')
+        ),
+      ]
+        .map(n => rel(n.getBoundingClientRect()))
+        .filter(r => r.w > 0 && r.h > 0);
+      const shown = layoutCards(
+        picked.map(p => {
+          const pt = map.project([p.lon, p.lat]);
+          return {
+            item: p,
+            box: {
+              x: pt.x - CARD_W / 2,
+              y: pt.y - CARD_GAP - CARD_H,
+              w: CARD_W,
+              h: CARD_H,
+            },
+          };
+        }),
+        { x: 0, y: 0, w: cr.width, h: cr.height },
+        blocked
+      );
+      const keep = new Set(shown.map(p => p.id));
+      for (const [id, card] of [...cards])
+        // A changed pin (new data, notices, layers) gets a fresh card.
+        if (!keep.has(id) || !shown.includes(card.pin)) drop(id);
+      for (const p of shown) {
+        if (cards.has(p.id)) continue;
+        const { el, setSelected } = buildPlaceCard(p, id =>
+          cb.current.onPin(id)
+        );
+        const marker = new maplibregl.Marker({
+          element: el,
+          anchor: 'bottom',
+          offset: [0, -CARD_GAP],
+        })
+          .setLngLat([p.lon, p.lat])
+          .addTo(map);
+        cards.set(p.id, { pin: p, el, marker, setSelected });
+      }
+      for (const [id, card] of cards) card.setSelected(id === selectedId);
+      // Tab order follows screen order (top to bottom, left to right), unless
+      // keyboard focus is in a card: moving it would drop the focus.
+      const focused = [...cards.values()].some(k =>
+        k.el.contains(document.activeElement)
+      );
+      if (!focused)
+        for (const p of shown) {
+          const el = cards.get(p.id)!.el;
+          el.parentElement?.appendChild(el);
+        }
+      publish();
+    };
+    let raf = 0;
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(() => ((raf = 0), redraw()));
+    };
+    redrawCards.current = schedule;
+    const onVisible = () => !document.hidden && schedule();
+    map.on('moveend', schedule);
+    map.on('zoomend', schedule);
+    map.on('resize', schedule);
+    document.addEventListener('visibilitychange', onVisible);
+    schedule();
+    return () => {
+      cancelAnimationFrame(raf);
+      redrawCards.current = () => {};
+      map.off('moveend', schedule);
+      map.off('zoomend', schedule);
+      map.off('resize', schedule);
+      document.removeEventListener('visibilitychange', onVisible);
+      for (const id of [...cards.keys()]) drop(id);
+      setCardIds([]);
+    };
+  }, [ready, placeCards]);
+  // New pins (filters, layers) or a new selection: redraw the cards.
+  useEffect(() => redrawCards.current(), [pins, selected?.id]);
+
   // Selected pin grows and gains a ring; the label is anchored above it.
   useEffect(() => {
     const map = mapRef.current;
@@ -1217,7 +1377,8 @@ export default function AklanMap3D({
       ['!', ['has', 'point_count']],
       ['==', ['get', 'id'], id],
     ]);
-    if (!selected) return;
+    // A selected pin with a card on screen is already labelled by its card.
+    if (!selected || cardIds.includes(selected.id)) return;
     const label = document.createElement('div');
     const title = document.createElement('strong');
     title.textContent = displayName(selected.name);
@@ -1235,7 +1396,7 @@ export default function AklanMap3D({
     return () => {
       popup.remove();
     };
-  }, [ready, selected]);
+  }, [ready, selected, cardIds]);
 
   return (
     <>

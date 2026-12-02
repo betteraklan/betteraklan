@@ -7,9 +7,9 @@ import images from '@/data/tourism/tourism-images.json';
 export const CARD_ZOOM = 13;
 /** Most cards on screen at once. */
 export const CARD_CAP = 12;
-/** Card size in CSS px, pointer included, for layout. */
+/** Card size in CSS px, pointer included, for layout (measured: one-line name, 72 px photo). */
 export const CARD_W = 152;
-export const CARD_H = 156;
+export const CARD_H = 134;
 /** Gap between the card's pointer and the pin's centre. */
 export const CARD_GAP = 12;
 

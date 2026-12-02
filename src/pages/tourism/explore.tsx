@@ -74,6 +74,7 @@ import LayerGlyph from './components/LayerGlyph';
 import { LAYER_COLOR, LAYER_ICON, TOWN_COLOR } from './components/layerMeta';
 import RecordCard from './components/RecordCard';
 import SearchBar from './components/SearchBar';
+import TourismImage from './components/TourismImage';
 import TripTray from './components/TripTray';
 import {
   AdvisoryKindPill,
@@ -85,6 +86,7 @@ import { useBottomSheet } from './components/useBottomSheet';
 import ViewToggle from './components/ViewToggle';
 
 import { displayName } from '@/lib/tourism/displayName';
+import { cardPhotoFor } from '@/lib/tourism/placeCards';
 
 import {
   ALL_RECORDS,
@@ -201,6 +203,8 @@ export default function TourismExplore() {
   const [movedTo, setMovedTo] = useState<Bounds | null>(null);
   const [area, setArea] = useState<Bounds | null>(null);
   const selected = ALL_RECORDS.find(r => r.id === sel) ?? null;
+  // Its licensed photo (the same one its map card shows), with the credit.
+  const selectedPhoto = cardPhotoFor(selected?.recordId);
   const selectedPin = useMemo<MapPin | null>(
     () =>
       selected && selected.lat != null && selected.lon != null
@@ -272,6 +276,8 @@ export default function TourismExplore() {
           r.layer === 'place' &&
           !!r.town &&
           noticeTowns.has(r.town),
+        townName: r.townName,
+        photo: cardPhotoFor(r.recordId),
       })),
     // shownKey captures every change to the pin list; notices add a ring.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1516,6 +1522,14 @@ export default function TourismExplore() {
             {selected ? (
               <Card hover={false}>
                 <CardContent className='space-y-3 p-5'>
+                  {selectedPhoto && (
+                    <div className='-mx-5 -mt-5 mb-1 overflow-hidden rounded-t-card'>
+                      <TourismImage
+                        image={selectedPhoto}
+                        layer={selected.layer}
+                      />
+                    </div>
+                  )}
                   <p className='text-kapwa-text-muted type-meta font-semibold tracking-wider uppercase'>
                     {LAYER_LABEL[selected.layer]}
                   </p>
