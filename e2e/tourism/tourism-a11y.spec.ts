@@ -14,6 +14,11 @@ const PAGES = [
     'Explore map',
     '/tourism/explore?view=map&trip=place-malay-0,place-malay-1|place-kalibo-0',
   ],
+  // Zoomed in on a record with a licensed photo, so a place card is on screen.
+  [
+    'Explore map with a place card',
+    '/tourism/explore?view=map&town=numancia&sel=place-numancia-4',
+  ],
   ['Boracay stays', '/tourism/accommodations/boracay'],
   ['Mainland stays', '/tourism/accommodations/mainland'],
 ] as const;
