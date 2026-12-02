@@ -13,10 +13,10 @@ import { applyGoogleLike } from '@/lib/tourism/mapStyle';
 import {
   type Box,
   CARD_GAP,
-  CARD_H,
-  CARD_W,
   CARD_ZOOM,
   type CardPhoto,
+  cardCapFor,
+  cardSizeFor,
   layoutCards,
   pickPlaceCards,
 } from '@/lib/tourism/placeCards';
@@ -104,6 +104,16 @@ interface Props {
   view?: [[number, number], [number, number]] | null;
   /** Zoomed in, draw a card with photo and name above each visible pin (default on). */
   placeCards?: boolean;
+  /**
+   * Changes when something outside the map that may cover it moves (the
+   * phone bottom sheet), so the place cards are laid out again.
+   */
+  coverKey?: string;
+  /**
+   * Height in px covered at the bottom of the map (the phone sheet). The
+   * camera centres records and towns in the part still visible above it.
+   */
+  padBottom?: number;
 }
 
 // Free vector basemap (OpenMapTiles schema, includes building heights). No API key.
@@ -129,6 +139,8 @@ const pinSize = (selectedId: string): maplibregl.ExpressionSpecification => [
 ];
 
 const CLUSTER_MAX_ZOOM = 12;
+/** Longer than the phone sheet's slide (--dur-base), so its final place is read. */
+const COVER_SETTLE_MS = 400;
 const LOAD_TIMEOUT_MS = 15_000;
 // Soft tropical sea around Aklan (from the ui-ux-pro-max travel palette's
 // sky family, between #F0F9FF and #BAE6FD): bluer than the warm land so the
@@ -259,6 +271,8 @@ export default function AklanMap3D({
   onSettled,
   view = null,
   placeCards = true,
+  coverKey,
+  padBottom = 0,
 }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
@@ -980,6 +994,16 @@ export default function AklanMap3D({
     ]);
   }, [ready, town]);
 
+  // Keep camera targets clear of what covers the bottom of the map. Set before
+  // the camera effect below, so a flight started in the same update uses it.
+  const padded = useRef(false);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map || (!padBottom && !padded.current)) return;
+    padded.current = true;
+    map.setPadding({ top: 0, right: 0, left: 0, bottom: padBottom });
+  }, [ready, padBottom]);
+
   // Camera: fly to the record (street level, tilted), the town, or the province.
   // MapLibre skips the animation when the user prefers reduced motion.
   useEffect(() => {
@@ -1261,7 +1285,10 @@ export default function AklanMap3D({
       const b = map.getBounds();
       const c = map.getCenter();
       const selectedId = selectedIdRef.current;
+      // Phones get fewer, smaller cards.
+      const size = cardSizeFor(window.innerWidth);
       const picked = pickPlaceCards(pinsRef.current, {
+        cap: cardCapFor(window.innerWidth),
         zoom: map.getZoom(),
         bounds: [
           [b.getWest(), b.getSouth()],
@@ -1285,6 +1312,8 @@ export default function AklanMap3D({
         ...Array.from(box.parentElement?.children ?? []).filter(
           n => n !== box && n.querySelector('button, a, input, select')
         ),
+        // Anything else that sits over the map, such as the phone sheet.
+        ...document.querySelectorAll('[data-map-cover]'),
       ]
         .map(n => rel(n.getBoundingClientRect()))
         .filter(r => r.w > 0 && r.h > 0);
@@ -1294,10 +1323,10 @@ export default function AklanMap3D({
           return {
             item: p,
             box: {
-              x: pt.x - CARD_W / 2,
-              y: pt.y - CARD_GAP - CARD_H,
-              w: CARD_W,
-              h: CARD_H,
+              x: pt.x - size.w / 2,
+              y: pt.y - CARD_GAP - size.h,
+              w: size.w,
+              h: size.h,
             },
           };
         }),
@@ -1310,8 +1339,10 @@ export default function AklanMap3D({
         if (!keep.has(id) || !shown.includes(card.pin)) drop(id);
       for (const p of shown) {
         if (cards.has(p.id)) continue;
-        const { el, setSelected } = buildPlaceCard(p, id =>
-          cb.current.onPin(id)
+        const { el, setSelected } = buildPlaceCard(
+          p,
+          id => cb.current.onPin(id),
+          size
         );
         const marker = new maplibregl.Marker({
           element: el,
@@ -1320,6 +1351,10 @@ export default function AklanMap3D({
         })
           .setLngLat([p.lon, p.lat])
           .addTo(map);
+        // MapLibre makes a marker a "Map marker" button; the card inside is
+        // the button, and a button must not sit inside another.
+        el.removeAttribute('role');
+        el.removeAttribute('aria-label');
         cards.set(p.id, { pin: p, el, marker, setSelected });
       }
       for (const [id, card] of cards) card.setSelected(id === selectedId);
@@ -1359,6 +1394,14 @@ export default function AklanMap3D({
   }, [ready, placeCards]);
   // New pins (filters, layers) or a new selection: redraw the cards.
   useEffect(() => redrawCards.current(), [pins, selected?.id]);
+  // Something covering the map moved (the phone sheet): lay out now, and again
+  // once its slide has finished, since a card dropped mid-slide stays dropped.
+  useEffect(() => {
+    if (coverKey === undefined) return;
+    redrawCards.current();
+    const id = window.setTimeout(() => redrawCards.current(), COVER_SETTLE_MS);
+    return () => window.clearTimeout(id);
+  }, [coverKey]);
 
   // Selected pin grows and gains a ring; the label is anchored above it.
   useEffect(() => {

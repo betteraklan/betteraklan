@@ -10,6 +10,41 @@ export const CARD_CAP = 12;
 /** Card size in CSS px, pointer included, for layout (measured: one-line name, 72 px photo). */
 export const CARD_W = 152;
 export const CARD_H = 134;
+/** Screens this wide or narrower get the phone layout (below Tailwind md). */
+export const PHONE_MAX_WIDTH = 767;
+/** Fewer, smaller cards on phones, where the map is small. */
+export const CARD_CAP_PHONE = 4;
+
+export interface CardSize {
+  /** Card width, pointer included. */
+  w: number;
+  /** Card height, pointer included (measured with a one-line name). */
+  h: number;
+  /** Photo or tile height. */
+  photo: number;
+  /** The same height as a Tailwind class (literal, so Tailwind generates it). */
+  photoClass: string;
+}
+const SIZE: CardSize = {
+  w: CARD_W,
+  h: CARD_H,
+  photo: 72,
+  photoClass: 'h-[72px]',
+};
+const SIZE_PHONE: CardSize = {
+  w: 132,
+  h: 118,
+  photo: 56,
+  photoClass: 'h-[56px]',
+};
+
+/** How many cards fit a screen of this width. */
+export const cardCapFor = (width: number) =>
+  width <= PHONE_MAX_WIDTH ? CARD_CAP_PHONE : CARD_CAP;
+/** Card size for a screen of this width. */
+export const cardSizeFor = (width: number): CardSize =>
+  width <= PHONE_MAX_WIDTH ? SIZE_PHONE : SIZE;
+
 /** Gap between the card's pointer and the pin's centre. */
 export const CARD_GAP = 12;
 

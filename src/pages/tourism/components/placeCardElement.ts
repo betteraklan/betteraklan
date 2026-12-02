@@ -6,7 +6,12 @@
 
 import { displayName } from '@/lib/tourism/displayName';
 import { LAYER_LABEL } from '@/lib/tourism/explore';
-import { CARD_W, type CardPhoto } from '@/lib/tourism/placeCards';
+import {
+  CARD_H,
+  CARD_W,
+  type CardPhoto,
+  type CardSize,
+} from '@/lib/tourism/placeCards';
 
 import { LAYER_COLOR, LAYER_SHAPE, shapePoints } from './layerMeta';
 
@@ -61,11 +66,12 @@ function tile(layer: RecordLayer): HTMLElement {
  */
 export function buildPlaceCard(
   d: PlaceCardData,
-  onSelect: (id: string) => void
+  onSelect: (id: string) => void,
+  size: CardSize = { w: CARD_W, h: CARD_H, photo: 72, photoClass: 'h-[72px]' }
 ): { el: HTMLDivElement; setSelected: (on: boolean) => void } {
   const el = document.createElement('div');
   el.className = 'relative pb-2';
-  el.style.width = `${CARD_W}px`;
+  el.style.width = `${size.w}px`;
   el.style.touchAction = 'manipulation';
 
   const btn = document.createElement('button');
@@ -76,7 +82,7 @@ export function buildPlaceCard(
   btn.setAttribute('aria-pressed', 'false');
 
   const media = document.createElement('span');
-  media.className = 'relative block h-[72px] w-full overflow-hidden';
+  media.className = `relative block w-full overflow-hidden ${size.photoClass}`;
   if (d.photo) {
     const img = document.createElement('img');
     img.src = d.photo.src;

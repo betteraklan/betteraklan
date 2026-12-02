@@ -39,3 +39,16 @@ export function pickSnap(
       : best
   );
 }
+
+/** Tapping the handle: peek → half → full → peek. */
+export const tapSnap = (snap: Snap): Snap =>
+  snap === 'peek' ? 'half' : snap === 'half' ? 'full' : 'peek';
+
+/**
+ * Where the phone Explore sheet opens: full for the list, half when a record
+ * or town is shown, otherwise just its peek row over the map.
+ */
+export function phoneSheetSnap(view: 'map' | 'list', showing: boolean): Snap {
+  if (view === 'list') return 'full';
+  return showing ? 'half' : 'peek';
+}
