@@ -30,6 +30,7 @@ export const hazards = {
 
 export type Hazard = 'off' | keyof typeof hazards;
 
+/** Unrecognized values must leave both optional hazard layers off. */
 export function hazardFromParams(params: URLSearchParams): Hazard {
   const layer = params.get('hazard');
   return layer === 'flood' || layer === 'landslide' ? layer : 'off';

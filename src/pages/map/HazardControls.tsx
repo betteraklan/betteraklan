@@ -39,7 +39,7 @@ export function HazardControls({
             {Object.entries(layer.legend).map(([label, color]) => (
               <li key={label} className='flex items-start gap-1.5'>
                 <span
-                  className='mt-1 size-3 shrink-0 rounded-sm ring-1 ring-black/10'
+                  className='mt-1 size-3 shrink-0 rounded-sm ring-1 ring-ba-line'
                   style={{ backgroundColor: color }}
                   aria-hidden
                 />
