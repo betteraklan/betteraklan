@@ -135,6 +135,11 @@ const STATIC: Record<string, RouteSeo> = {
     title: withBrand(`Map of ${lgu}: Towns, Tourist Spots & Hotels`),
     description: `Interactive map of ${lgu}: the 17 town boundaries, tourist spots, places to stay and airports, with the weather in each town.`,
   },
+  '/data/wages': {
+    title: withBrand('Minimum wage calculator in Aklan'),
+    description:
+      'Estimate weekly and monthly basic pay for Aklan workers using the published Region VI wage orders and compare previous rates.',
+  },
   '/data/weather': {
     title: withBrand(`${lgu} Weather Today & 5-Day Forecast`),
     description: `Current weather in Kalibo and across ${lgu}, with the hourly and 5-day forecast.`,

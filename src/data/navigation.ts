@@ -154,6 +154,7 @@ export const footerNavigation = {
           label: 'Health & wellness',
           href: '/services?category=health-wellness',
         },
+        { label: 'Minimum wage calculator', href: '/data/wages' },
         {
           label: 'Social services',
           href: '/services?category=social-services-assistance',

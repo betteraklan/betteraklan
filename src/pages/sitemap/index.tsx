@@ -286,6 +286,12 @@ const SitemapPage: FC = () => {
           description: 'Real-time weather information',
         },
         {
+          title: 'Minimum wage calculator',
+          url: '/data/wages',
+          description:
+            'Estimate weekly and monthly basic pay for Aklan workers using the published Region VI wage orders and compare previous rates.',
+        },
+        {
           title: 'Foreign Exchange Rates',
           url: '/data/forex',
           description: 'Current foreign exchange rates',
