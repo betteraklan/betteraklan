@@ -45,6 +45,7 @@ import { CannotFindIt } from './components/CannotFindIt';
 import { DetailCard } from './components/DetailCard';
 import { FeesCard } from './components/FeesCard';
 import { ProcessTimeline } from './components/ProcessTimeline';
+import { PropertyTaxGuide } from './components/PropertyTaxGuide';
 import { RequirementGrid } from './components/RequirementGrid';
 import { ServiceResult, ServiceTags } from './components/ServiceResult';
 import { SupportingDocumentsDetail } from './components/SupportingDocumentsDetail';
@@ -52,6 +53,7 @@ import {
   cleanText,
   getServiceEntry,
   listingMode,
+  RPT_PAYMENT_SLUG,
   ServiceEntry,
   suggestEditUrl,
   timeLimitLabel,
@@ -164,7 +166,10 @@ function ServiceDetailView({
   service: NonNullable<ReturnType<typeof getServiceBySlug>>;
   entry: ServiceEntry;
 }) {
-  const title = cleanText(service.plainLanguageName || service.service);
+  const isPropertyTaxPayment = service.slug === RPT_PAYMENT_SLUG;
+  const title = isPropertyTaxPayment
+    ? entry.title
+    : cleanText(service.plainLanguageName || service.service);
   const officialName = cleanText(service.service);
   const isOfficialSource = service.source !== 'community';
   const isTransaction = service.type === 'transaction';
@@ -292,7 +297,7 @@ function ServiceDetailView({
             { label: title },
           ]}
           title={title}
-          description={description}
+          description={isPropertyTaxPayment ? entry.description : description}
           actions={
             onlineUrl ? (
               <a
@@ -308,7 +313,7 @@ function ServiceDetailView({
           }
         >
           <div className='flex flex-col gap-4'>
-            <ServiceTags entry={listingEntry} />
+            <ServiceTags entry={isPropertyTaxPayment ? entry : listingEntry} />
             {entry.listings.length > 1 && (
               <div className='flex flex-col gap-2'>
                 <p className='text-[14px] font-medium text-ba-muted'>
@@ -346,6 +351,15 @@ function ServiceDetailView({
                 <FactTile key={f.label} {...f} />
               ))}
             </div>
+          )}
+
+          {isPropertyTaxPayment && (
+            <>
+              <PropertyTaxGuide />
+              <h2 className='text-xl font-bold text-ba-ink'>
+                Pay in person at the municipal office
+              </h2>
+            </>
           )}
 
           {needsVerification && (

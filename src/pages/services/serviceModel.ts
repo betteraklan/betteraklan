@@ -185,6 +185,16 @@ export function officeName(service: Service): string | null {
   return null;
 }
 
+export const RPT_PAYMENT_SLUG = 'payment-of-real-property-tax';
+
+// The provincial billing option supplements the municipal charter record.
+const propertyTaxPayment = {
+  title: 'Pay real property tax',
+  mode: 'both',
+  description:
+    'Prepare for online billing with the province or pay in person at the Municipal Treasurer’s Office.',
+} as const;
+
 export const serviceTitle = (service: Service) =>
   cleanText(service.plainLanguageName || service.service);
 
@@ -230,6 +240,7 @@ function buildEntries(): ServiceEntry[] {
       classification,
       description: first.description,
       listings,
+      ...(first.slug === RPT_PAYMENT_SLUG && propertyTaxPayment),
     };
   });
 }
