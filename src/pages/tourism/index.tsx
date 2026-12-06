@@ -606,7 +606,7 @@ function ExploreByTown() {
               Click a town to open its page. Boundaries via OpenStreetMap
               contributors (ODbL).{' '}
               <Link
-                to='/map'
+                to='/tourism/explore'
                 className='font-semibold text-ba-blue hover:underline'
               >
                 Open the full Aklan map
@@ -631,7 +631,7 @@ function ExploreByTown() {
           ))}
           <li className='hidden md:flex'>
             <Link
-              to='/map'
+              to='/tourism/explore?layer=place&view=map'
               className='group flex w-full items-center gap-3.5 rounded-2xl border border-ba-blue-line bg-ba-blue-weak p-4'
             >
               <span
