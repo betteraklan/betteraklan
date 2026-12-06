@@ -144,6 +144,10 @@ const STATIC: Record<string, RouteSeo> = {
     description:
       "Today's Philippine peso exchange rates for the US dollar and other currencies, from the Bangko Sentral ng Pilipinas reference rates.",
   },
+  '/data/rice': {
+    title: withBrand(`Rice Budget Planner for ${lgu}`),
+    description: `Estimate weekly and monthly rice costs from your own prices and compare three rice grades using historical PSA averages for ${lgu}.`,
+  },
 };
 
 // Same page, two URLs

@@ -13,6 +13,7 @@ export const mainNavigation: NavigationItem[] = [
     label: 'Services',
     href: '/services',
     children: [
+      { label: 'Rice budget planner', href: '/data/rice' },
       { label: 'All services', href: '/services' },
       ...(serviceCategories.categories as Category[]).map(category => ({
         label: category.name,

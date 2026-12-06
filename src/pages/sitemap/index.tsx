@@ -290,6 +290,12 @@ const SitemapPage: FC = () => {
           url: '/data/forex',
           description: 'Current foreign exchange rates',
         },
+        {
+          title: 'Rice budget planner',
+          url: '/data/rice',
+          description:
+            'Compare household rice costs and historical Aklan prices.',
+        },
       ],
     },
     {
