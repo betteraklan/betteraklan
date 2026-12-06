@@ -34,6 +34,7 @@ const STATIC_PATHS = [
   '/sitemap',
   '/data/weather',
   '/data/forex',
+  '/data/rice',
 ];
 
 export function getSiteRoutes(): SiteRoute[] {
