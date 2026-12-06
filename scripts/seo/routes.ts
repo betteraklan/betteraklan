@@ -59,6 +59,7 @@ export function getSiteRoutes(): SiteRoute[] {
   }
   if (f.statistics) {
     paths.add('/statistics');
+    paths.add('/statistics/barangays');
     paths.add('/statistics/competitiveness');
     paths.add('/statistics/provincial-income');
   }

@@ -107,6 +107,11 @@ const STATIC: Record<string, RouteSeo> = {
     title: withBrand(`${lgu} Population by Town: 2024 Census`),
     description: `How many people live in ${lgu} and in each of its 17 towns, from the PSA 2024 Census of Population, with growth since 2010 and the fastest-growing towns.`,
   },
+  '/statistics/barangays': {
+    title: withBrand('Aklan Barangay Explorer'),
+    description:
+      'Browse all 327 barangays of Aklan by municipality and compare population counts from the census.',
+  },
   '/statistics/competitiveness': {
     title: withBrand(`${lgu} Competitiveness Index (CMCI)`),
     description: `How ${lgu} and its towns score in the DTI Cities and Municipalities Competitiveness Index: economy, government efficiency, infrastructure and resilience.`,
