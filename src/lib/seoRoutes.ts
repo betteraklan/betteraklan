@@ -65,6 +65,11 @@ const STATIC: Record<string, RouteSeo> = {
     title: `${brand}: ${lgu} Services, Towns, Tourism & Open Data`,
     description: `Community portal for the Province of ${lgu}: step-by-step government services, all 17 towns, tourism, the provincial budget and public data. Free and volunteer-run.`,
   },
+  '/education/tesda': {
+    title: withBrand('TESDA Training Programs in Aklan'),
+    description:
+      'Find registered TESDA programs by course, training provider and municipality in Aklan.',
+  },
   '/government/elected-officials': {
     title: withBrand(`Elected Officials of ${lgu}`),
     description: `Who leads ${lgu}: the Governor, Vice Governor, district representatives and the Sangguniang Panlalawigan (Provincial Board), with office phone numbers.`,

@@ -21,6 +21,7 @@ const STATIC_PATHS = [
   '/',
   '/about-aklan',
   '/services',
+  '/education/tesda',
   '/government/elected-officials',
   '/government/departments',
   '/government/municipalities',
