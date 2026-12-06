@@ -208,6 +208,14 @@ export default function ServicesPage() {
           className='md:pb-8'
         >
           <div className='flex max-w-[900px] flex-col gap-4 md:gap-[18px]'>
+            {category === 'business-trade-investment' && (
+              <a
+                className='w-fit text-sm font-semibold text-ba-blue underline'
+                href='/data/wages'
+              >
+                Estimate basic pay using the Region VI minimum wage
+              </a>
+            )}
             <SearchField
               value={search}
               onChange={v => setSearch(v || null)}

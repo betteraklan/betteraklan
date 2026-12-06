@@ -32,6 +32,7 @@ const STATIC_PATHS = [
   '/accessibility',
   '/terms-of-service',
   '/sitemap',
+  '/data/wages',
   '/data/weather',
   '/data/forex',
 ];

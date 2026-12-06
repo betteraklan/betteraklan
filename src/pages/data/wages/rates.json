@@ -1,0 +1,11 @@
+{
+  "effective": "20 November 2026",
+  "privateOrder": "VI (WESTERN VISAYAS)-30",
+  "domesticOrder": "RBVI (WESTERN VISAYAS)-DW-08",
+  "rates": {
+    "large": [550, 590],
+    "small": [525, 565],
+    "agriculture": [520, 565],
+    "domestic": [6500, 7000]
+  }
+}

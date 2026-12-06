@@ -33,6 +33,7 @@ const SitemapPage = lazy(() => import('@/pages/sitemap'));
 const Discord = lazy(() => import('@/pages/Discord'));
 
 // Data Utilities
+const WagesPage = lazy(() => import('@/pages/data/wages'));
 const WeatherPage = lazy(() => import('@/pages/data/weather'));
 const ForexPage = lazy(() => import('@/pages/data/forex'));
 
@@ -201,6 +202,7 @@ function AppContent() {
           <Route path='/discord' element={<Discord />} />
 
           {/* Data Utilities */}
+          <Route path='/data/wages' element={<WagesPage />} />
           <Route path='/data/weather' element={<WeatherPage />} />
           <Route path='/data/forex' element={<ForexPage />} />
 
