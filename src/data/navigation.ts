@@ -120,8 +120,8 @@ export const tourismTabs: NavigationItem[] = [
     ? [{ label: 'Getting here', href: '/tourism/getting-here' }]
     : []),
   { label: 'Towns', href: '/tourism#towns' },
+  // One map for tourism: the site-wide Map stays in the main nav bar.
   { label: 'Explore map', href: '/tourism/explore' },
-  ...(config.features.map ? [{ label: 'Map', href: '/map' }] : []),
 ];
 
 /** Second-level menu for every Government page (Figma: "Section tabs"). */
