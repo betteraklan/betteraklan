@@ -1,0 +1,20 @@
+name: Check PhilHealth GAMOT edition
+on:
+  schedule:
+    - cron: '35 22 * * 0'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    if: github.repository == 'betteraklan/betteraklan' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Compare the published PDF with the reviewed September 2026 edition
+        run: |
+          curl --fail --silent --show-error --retry 2 --max-time 180 --max-filesize 30000000 \
+            https://www.philhealth.gov.ph/partners/providers/facilities/accredited/GAMOT.pdf -o GAMOT.pdf
+          echo 'a8649244ca31baa484607ca62a7cba44cf273725eea868ed4c54935c6436111a  GAMOT.pdf' | sha256sum --check || {
+            echo '::error::The PhilHealth PDF changed. Review all Aklan rows, dates and page references in src/pages/data/gamot/aklan.json before updating the digest.'
+            exit 1
+          }

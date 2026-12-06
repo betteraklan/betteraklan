@@ -274,6 +274,14 @@ export default function ServicesPage() {
             </label>
           </div>
 
+          {category === 'health-wellness' && (
+            <a
+              className='w-fit text-sm font-semibold text-ba-blue underline'
+              href='/data/gamot'
+            >
+              Find a PhilHealth GAMOT provider
+            </a>
+          )}
           {results.length === 0 ? (
             <div className='flex flex-col items-start gap-4 rounded-2xl border border-dashed border-ba-line bg-white p-6 md:flex-row md:items-center md:p-7'>
               <IconTile icon={SearchXIcon} />

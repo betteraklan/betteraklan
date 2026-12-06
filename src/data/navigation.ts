@@ -142,6 +142,7 @@ export const footerNavigation = {
       title: 'Local services',
       links: [
         { label: 'All services', href: '/services' },
+        { label: 'PhilHealth GAMOT providers', href: '/data/gamot' },
         {
           label: 'Certificates & vital records',
           href: '/services?category=certificates-vital-records',

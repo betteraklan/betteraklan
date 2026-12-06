@@ -73,6 +73,11 @@ const STATIC: Record<string, RouteSeo> = {
     title: withBrand(`${lgu} Provincial Board Committees`),
     description: `Standing committees of the Sangguniang Panlalawigan of ${lgu}: who chairs them and what each committee covers.`,
   },
+  '/data/gamot': {
+    title: withBrand('PhilHealth GAMOT Providers in Aklan'),
+    description:
+      'Find PhilHealth GAMOT providers by town in Aklan, check the listed accreditation expiry and get a contact number before visiting.',
+  },
   '/government/departments': {
     title: withBrand(`${lgu} Provincial Offices Directory`),
     description: `All offices of the Provincial Government of ${lgu} in one searchable list, with department heads and local phone numbers at the Capitol in Kalibo.`,
