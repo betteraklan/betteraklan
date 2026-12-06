@@ -38,6 +38,8 @@ import {
   GeoJSON,
   MapContainer,
   Marker,
+  Pane,
+  Polygon,
   TileLayer,
   useMap,
   useMapEvents,
@@ -60,6 +62,8 @@ import { photoCredit } from '@/data/photos';
 import { sentenceCase } from '@/hooks/useWeatherNow';
 
 import './map.css';
+import { HazardControls } from './HazardControls';
+import { hazardFromParams, hazards } from './hazards';
 import {
   airportIcon,
   clusterIcon,
@@ -75,6 +79,7 @@ import {
   airports,
   boundaries,
   normaliseTownSlug,
+  provinceOutline,
   searchPlaces,
   selectionKey,
   spots,
@@ -94,7 +99,20 @@ const townBounds: Record<string, L.LatLngBounds> = Object.fromEntries(
     L.geoJSON(f).getBounds(),
   ])
 );
-const aklanBounds = L.geoJSON(boundaries).getBounds();
+const aklanBounds = L.geoJSON(provinceOutline).getBounds();
+
+// The even-odd fill dims neighbouring land and sea without tinting Aklan.
+const outsideAklan: L.LatLngTuple[][] = [
+  [
+    [-85, -180],
+    [-85, 180],
+    [85, 180],
+    [85, -180],
+  ],
+  ...provinceOutline.coordinates
+    .flat()
+    .map(ring => ring.map(([lon, lat]): L.LatLngTuple => [lat, lon])),
+];
 
 const PANEL_SPACE = 448; // floating panel (400px) + its 24px margins
 const isDesktop = () =>
@@ -249,6 +267,22 @@ function MapEffects({
   onLocate: (latlng: L.LatLng | null) => void;
 }) {
   const map = useMap();
+
+  // The lazy route can mount before WebKit applies the final panel layout.
+  // Refit only on a size change, leaving focused places and manual pans alone.
+  useEffect(() => {
+    const container = map.getContainer();
+    const observer = new ResizeObserver(() => {
+      const size = map.getSize();
+      if (size.x === container.clientWidth && size.y === container.clientHeight)
+        return;
+      map.invalidateSize({ pan: false });
+      if (!focus)
+        map.fitBounds(aklanBounds, { ...fitPadding(), animate: false });
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [map, focus]);
 
   const updateFar = useCallback(() => {
     map.getContainer().classList.toggle('ba-map--far', map.getZoom() < 10);
@@ -590,6 +624,23 @@ export default function MapPage() {
   > | null>(null);
   const [weatherState, setWeatherState] = useState<WeatherState>('idle');
 
+  const hazard = hazardFromParams(searchParams);
+  // Keep the regular map's pin choices while residents compare hazards.
+  const [savedPins, setSavedPins] = useState<Pick<
+    typeof layers,
+    'spots' | 'stays' | 'airports'
+  > | null>(null);
+  if (hazard !== 'off' && !savedPins) {
+    const { spots, stays, airports } = layers;
+    setSavedPins({ spots, stays, airports });
+    setLayers({ ...layers, spots: false, stays: false, airports: false });
+  } else if (hazard === 'off' && savedPins) {
+    setLayers({ ...layers, ...savedPins });
+    setSavedPins(null);
+  }
+
+  const hazardTiles = useRef<L.TileLayer>(null);
+  const [failedHazard, setFailedHazard] = useState<typeof hazard>('off');
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [activeHit, setActiveHit] = useState(0);
@@ -663,6 +714,7 @@ export default function MapPage() {
     const slug = (feature?.properties as { slug?: string } | undefined)?.slug;
     const active = slug === selectedTownRef.current;
     return {
+      className: 'ba-town-boundary',
       color: active ? '#4f7a28' : '#ffffff',
       weight: active ? 2.5 : 1.5,
       fillColor: active ? '#bcd99f' : '#e6f0d9',
@@ -728,13 +780,16 @@ export default function MapPage() {
   return (
     <main className='relative flex flex-col bg-white md:block md:h-[calc(100svh-114px)] md:min-h-[680px]'>
       {/* Map */}
-      <div className='relative order-2 h-[62svh] min-h-[380px] md:absolute md:inset-0 md:h-auto md:min-h-0'>
+      <div
+        data-hazard={hazard}
+        className='relative order-2 h-[62svh] min-h-[380px] md:absolute md:inset-0 md:h-auto md:min-h-0'
+      >
         <MapContainer
           ref={setMap}
-          center={[11.65, 122.3]}
-          zoom={10}
+          center={aklanBounds.getCenter()}
+          zoom={9}
           minZoom={8}
-          zoomSnap={0.5}
+          zoomSnap={0.25}
           zoomControl={false}
           scrollWheelZoom
           attributionControl
@@ -742,9 +797,51 @@ export default function MapPage() {
         >
           <TileLayer
             className='ba-basemap'
-            attribution='Map data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Town outlines: BetterAklan boundary data'
+            attribution='Map data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Approximate boundaries: <a href="/licenses/aklan-land.txt">NAMRIA, PSA via OCHA</a>'
             url='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
           />
+          {map && hazard !== 'off' && (
+            <TileLayer
+              key={hazard}
+              ref={hazardTiles}
+              eventHandlers={{ tileerror: () => setFailedHazard(hazard) }}
+              referrerPolicy='no-referrer'
+              updateWhenIdle
+              noWrap
+              maxNativeZoom={14}
+              opacity={0.78}
+              attribution={`<a href="${hazards[hazard].source}/0">DENR–MGB</a>`}
+              url={hazards[hazard].source + '/tile/{z}/{y}/{x}'}
+            />
+          )}
+          {hazard !== 'off' && (
+            <Pane
+              name='aklan-outline'
+              style={{ zIndex: 410, pointerEvents: 'none' }}
+            >
+              <Polygon
+                positions={outsideAklan}
+                interactive={false}
+                pathOptions={{
+                  color: '#fff',
+                  weight: 6,
+                  fillColor: '#d7e0e9',
+                  fillOpacity: 0.72,
+                  fillRule: 'evenodd',
+                }}
+              />
+              <GeoJSON
+                data={provinceOutline}
+                interactive={false}
+                style={{
+                  className: 'ba-province-outline',
+                  color: '#102957',
+                  weight: 3,
+                  fill: false,
+                }}
+              />
+            </Pane>
+          )}
           {layers.outlines && (
             <GeoJSON
               ref={geoRef}
@@ -864,6 +961,26 @@ export default function MapPage() {
             <Maximize2Icon className='size-[17px]' aria-hidden='true' />
           </button>
         </div>
+        {hazard !== 'off' && failedHazard === hazard && (
+          <div
+            role='alert'
+            className='absolute bottom-14 left-3 z-[800] flex max-w-[calc(100%-24px)] items-center gap-3 rounded-xl bg-ba-navy px-4 py-2 text-[13px] text-white shadow md:right-6 md:bottom-10 md:left-auto md:max-w-[290px]'
+          >
+            <span>
+              {hazards[hazard].label} map incomplete. Some areas failed to load.
+            </span>
+            <button
+              type='button'
+              className='shrink-0 py-2 font-bold underline'
+              onClick={() => {
+                setFailedHazard('off');
+                hazardTiles.current?.redraw();
+              }}
+            >
+              Retry
+            </button>
+          </div>
+        )}
         {locateFailed && (
           <p
             role='status'
@@ -970,6 +1087,22 @@ export default function MapPage() {
               </ul>
             )}
           </div>
+          <HazardControls
+            value={hazard}
+            onChange={next => {
+              if (next === hazard) return;
+              setFailedHazard('off');
+              setSearchParams(
+                prev => {
+                  const params = new URLSearchParams(prev);
+                  if (next === 'off') params.delete('hazard');
+                  else params.set('hazard', next);
+                  return params;
+                },
+                { replace: true }
+              );
+            }}
+          />
         </div>
 
         <section

@@ -35,6 +35,7 @@ public/
 *.min.js
 *.map
 # Minified GeoJSON: generated coordinate data, kept on one line on purpose.
+src/data/geo/aklan-land.json
 src/data/geo/municipalities-boundaries.json
 
 # Markdown files (skip formatting)

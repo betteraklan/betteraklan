@@ -4,11 +4,10 @@
  * (src/data/tourism), airports (src/data/airports.json), population
  * (src/data/statistics/population.json) and photos (src/data/photos.ts).
  */
-import type { FeatureCollection } from 'geojson';
+import type { FeatureCollection, MultiPolygon } from 'geojson';
 
 import airportsData from '@/data/airports.json';
-import municipalityCentroids from '@/data/geo/municipality-centroids.json';
-import municipalitiesBoundaries from '@/data/geo/municipalities-boundaries.json';
+import municipalitiesBoundaries from '@/data/geo/aklan-land.json';
 import { Photo, PhotoId, municipalityPhotos, photos } from '@/data/photos';
 import populationData from '@/data/statistics/population.json';
 import accommodationsData from '@/data/tourism/accommodations.json';
@@ -36,15 +35,10 @@ const latestYear =
     populationData.municipality.history.length - 1
   ].year;
 
-export const towns: Town[] = (
-  municipalityCentroids as {
-    slug: string;
-    name: string;
-    lat: number;
-    lon: number;
-  }[]
-)
-  .map(c => {
+export const provinceOutline = municipalitiesBoundaries.outline as MultiPolygon;
+
+export const towns: Town[] = municipalitiesBoundaries.features
+  .map(({ properties: c }) => {
     const pop = populationData.barangays.find(b => b.id === c.slug);
     const photoId = municipalityPhotos[c.slug] as PhotoId | undefined;
     return {
