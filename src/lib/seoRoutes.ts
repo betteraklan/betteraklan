@@ -139,6 +139,11 @@ const STATIC: Record<string, RouteSeo> = {
     title: withBrand(`${lgu} Weather Today & 5-Day Forecast`),
     description: `Current weather in Kalibo and across ${lgu}, with the hourly and 5-day forecast.`,
   },
+  '/data/electricity': {
+    title: withBrand('Aklan Electricity Bill Estimator'),
+    description:
+      'Estimate household and appliance costs using historical AKELCO rates or the rate on your own bill.',
+  },
   '/data/forex': {
     title: withBrand('Peso Exchange Rates Today (BSP)'),
     description:

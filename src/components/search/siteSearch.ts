@@ -10,6 +10,7 @@
  */
 import Fuse from 'fuse.js';
 import {
+  CalculatorIcon,
   BuildingIcon,
   FileTextIcon,
   LucideIcon,
@@ -41,6 +42,7 @@ export type SearchKind =
   | 'things'
   | 'stays'
   | 'towns'
+  | 'tools'
   | 'getting'
   | 'services'
   | 'offices';
@@ -87,6 +89,7 @@ export type SearchItem =
   | StayItem
   | TownItem
   | ServiceItem
+  | (BaseItem & { kind: 'tools' })
   | PlainItem;
 
 export interface SearchKindInfo {
@@ -97,6 +100,7 @@ export interface SearchKindInfo {
 
 /** Display order of the type filters (Figma 74:6467). */
 export const SEARCH_KINDS: SearchKindInfo[] = [
+  { kind: 'tools', label: 'Tools', icon: CalculatorIcon },
   { kind: 'things', label: 'Things to do', icon: SparklesIcon },
   { kind: 'stays', label: 'Places to stay', icon: BedIcon },
   { kind: 'towns', label: 'Towns', icon: MapPinIcon },
@@ -302,6 +306,25 @@ function buildIndex(): Indexed[] {
     );
   });
 
+  out.push(
+    indexed(
+      {
+        id: 'tools-electricity',
+        kind: 'tools',
+        title: 'Electricity bill estimator',
+        subtitle: 'Estimate household and appliance costs using AKELCO rates.',
+        href: '/data/electricity',
+      },
+      [
+        ['electricity bill estimator AKELCO kuryente', 4],
+        [
+          'electric calculator power kWh meter reading appliance savings rates',
+          2,
+        ],
+      ]
+    )
+  );
+
   // Getting here: airports + the jetty port to Boracay
   const AIRPORT_PHOTOS: Record<string, keyof typeof photos> = {
     kalibo: 'klo-1',
@@ -488,6 +511,7 @@ export interface SiteSearchResult {
 }
 
 const emptyHits = (): Record<SearchKind, SearchHit[]> => ({
+  tools: [],
   things: [],
   stays: [],
   towns: [],
