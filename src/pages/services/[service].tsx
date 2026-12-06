@@ -45,6 +45,7 @@ import { CannotFindIt } from './components/CannotFindIt';
 import { DetailCard } from './components/DetailCard';
 import { FeesCard } from './components/FeesCard';
 import { ProcessTimeline } from './components/ProcessTimeline';
+import { PropertyTaxGuide } from './components/PropertyTaxGuide';
 import { RequirementGrid } from './components/RequirementGrid';
 import { ServiceResult, ServiceTags } from './components/ServiceResult';
 import { SupportingDocumentsDetail } from './components/SupportingDocumentsDetail';
@@ -52,7 +53,9 @@ import {
   cleanText,
   getServiceEntry,
   listingMode,
+  RPT_PAYMENT_SLUG,
   ServiceEntry,
+  serviceTitle,
   suggestEditUrl,
   timeLimitLabel,
   titleCase,
@@ -164,7 +167,7 @@ function ServiceDetailView({
   service: NonNullable<ReturnType<typeof getServiceBySlug>>;
   entry: ServiceEntry;
 }) {
-  const title = cleanText(service.plainLanguageName || service.service);
+  const title = serviceTitle(service);
   const officialName = cleanText(service.service);
   const isOfficialSource = service.source !== 'community';
   const isTransaction = service.type === 'transaction';
@@ -254,9 +257,12 @@ function ServiceDetailView({
       (service.classification as ServiceEntry['classification']) ?? null,
   };
 
+  const isPropertyTaxPayment = service.slug === RPT_PAYMENT_SLUG;
   const onlineUrl = service.website || service.url;
   const description =
     service.description ||
+    (isPropertyTaxPayment &&
+      'Prepare for online billing with the province or pay in person at the Municipal Treasurer’s Office.') ||
     (entry.office
       ? `From the ${entry.office}: what you need, the steps, the fees and how long it takes.`
       : 'What you need, the steps, the fees and how long it takes.');
@@ -340,6 +346,14 @@ function ServiceDetailView({
 
       <div className='ba-container grid grid-cols-1 gap-6 pt-6 pb-16 md:pt-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8 lg:pb-[72px]'>
         <div className='flex min-w-0 flex-col gap-6'>
+          {isPropertyTaxPayment && (
+            <>
+              <PropertyTaxGuide />
+              <h2 className='text-xl font-bold text-ba-ink'>
+                Pay in person at the municipal office
+              </h2>
+            </>
+          )}
           {facts.length > 0 && (
             <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
               {facts.map(f => (
