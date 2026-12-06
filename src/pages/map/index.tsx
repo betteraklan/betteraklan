@@ -263,8 +263,7 @@ function MapEffects({
   });
 
   useEffect(() => {
-    // Fit before mounting MGB tiles so the starting zoom does not fetch a second grid.
-    if (!focus) map.fitBounds(aklanBounds, { ...fitPadding(), animate: false });
+    if (!focus) map.fitBounds(aklanBounds, fitPadding());
     map.attributionControl?.setPrefix(false);
     updateFar();
     // Only on first render: later focus changes are handled below.
@@ -740,8 +739,8 @@ export default function MapPage() {
       >
         <MapContainer
           ref={setMap}
-          center={[11.65, 122.3]}
-          zoom={10}
+          bounds={aklanBounds}
+          boundsOptions={fitPadding()}
           minZoom={8}
           zoomSnap={0.5}
           zoomControl={false}
