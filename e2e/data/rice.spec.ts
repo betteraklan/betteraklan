@@ -20,6 +20,9 @@ test('compares historical Aklan grades for the same weekly quantity', async ({
   page,
 }) => {
   await page.goto('/data/rice', { waitUntil: 'domcontentloaded' });
+  await expect(
+    page.getByRole('main').getByRole('heading', { name: 'Rice budget planner' })
+  ).toBeVisible();
   await expect(page).toHaveTitle(/Rice Budget Planner/);
   await page.getByLabel('Rice per week').fill('3');
   await expect(page.getByText(/15–17 June 2026/)).toBeVisible();

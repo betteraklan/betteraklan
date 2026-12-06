@@ -136,7 +136,7 @@ export default function RicePage() {
     setOther('48');
   }
   return (
-    <>
+    <main className='grow bg-white'>
       <PageHead
         breadcrumbs={[{ label: 'Data' }, { label: 'Rice' }]}
         title='Rice budget planner'
@@ -203,6 +203,6 @@ export default function RicePage() {
         </Panel>
         <PriceComparison kg={kg} />
       </div>
-    </>
+    </main>
   );
 }
