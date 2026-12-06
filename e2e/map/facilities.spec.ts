@@ -69,6 +69,7 @@ test('opens a hospital from site search with both PhilHealth citations', async (
   await page.goto('/search?q=DRSTMH', { waitUntil: 'domcontentloaded' });
   await page
     .getByRole('link', { name: /Dr. Rafael S. Tumbokon Memorial Hospital/ })
+    .and(page.locator('a[href^="/map?facility=drstmh"]'))
     .first()
     .click();
   await expect(page).toHaveURL(/map\?facility=drstmh/);
