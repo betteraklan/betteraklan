@@ -55,7 +55,6 @@ import {
   listingMode,
   RPT_PAYMENT_SLUG,
   ServiceEntry,
-  serviceTitle,
   suggestEditUrl,
   timeLimitLabel,
   titleCase,
@@ -167,7 +166,10 @@ function ServiceDetailView({
   service: NonNullable<ReturnType<typeof getServiceBySlug>>;
   entry: ServiceEntry;
 }) {
-  const title = serviceTitle(service);
+  const isPropertyTaxPayment = service.slug === RPT_PAYMENT_SLUG;
+  const title = isPropertyTaxPayment
+    ? entry.title
+    : cleanText(service.plainLanguageName || service.service);
   const officialName = cleanText(service.service);
   const isOfficialSource = service.source !== 'community';
   const isTransaction = service.type === 'transaction';
@@ -257,12 +259,9 @@ function ServiceDetailView({
       (service.classification as ServiceEntry['classification']) ?? null,
   };
 
-  const isPropertyTaxPayment = service.slug === RPT_PAYMENT_SLUG;
   const onlineUrl = service.website || service.url;
   const description =
     service.description ||
-    (isPropertyTaxPayment &&
-      'Prepare for online billing with the province or pay in person at the Municipal Treasurer’s Office.') ||
     (entry.office
       ? `From the ${entry.office}: what you need, the steps, the fees and how long it takes.`
       : 'What you need, the steps, the fees and how long it takes.');
@@ -298,7 +297,7 @@ function ServiceDetailView({
             { label: title },
           ]}
           title={title}
-          description={description}
+          description={isPropertyTaxPayment ? entry.description : description}
           actions={
             onlineUrl ? (
               <a
@@ -314,7 +313,7 @@ function ServiceDetailView({
           }
         >
           <div className='flex flex-col gap-4'>
-            <ServiceTags entry={listingEntry} />
+            <ServiceTags entry={isPropertyTaxPayment ? entry : listingEntry} />
             {entry.listings.length > 1 && (
               <div className='flex flex-col gap-2'>
                 <p className='text-[14px] font-medium text-ba-muted'>
@@ -346,6 +345,14 @@ function ServiceDetailView({
 
       <div className='ba-container grid grid-cols-1 gap-6 pt-6 pb-16 md:pt-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8 lg:pb-[72px]'>
         <div className='flex min-w-0 flex-col gap-6'>
+          {facts.length > 0 && (
+            <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+              {facts.map(f => (
+                <FactTile key={f.label} {...f} />
+              ))}
+            </div>
+          )}
+
           {isPropertyTaxPayment && (
             <>
               <PropertyTaxGuide />
@@ -353,13 +360,6 @@ function ServiceDetailView({
                 Pay in person at the municipal office
               </h2>
             </>
-          )}
-          {facts.length > 0 && (
-            <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
-              {facts.map(f => (
-                <FactTile key={f.label} {...f} />
-              ))}
-            </div>
           )}
 
           {needsVerification && (

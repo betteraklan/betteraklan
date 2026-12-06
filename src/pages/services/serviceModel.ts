@@ -187,25 +187,27 @@ export function officeName(service: Service): string | null {
 
 export const RPT_PAYMENT_SLUG = 'payment-of-real-property-tax';
 
-export const serviceTitle = (service: Service) =>
-  service.slug === RPT_PAYMENT_SLUG
-    ? 'Pay real property tax'
-    : cleanText(service.plainLanguageName || service.service);
+// The provincial billing option supplements the municipal charter record.
+const propertyTaxPayment = {
+  title: 'Pay real property tax',
+  mode: 'both',
+  description:
+    'Prepare for online billing with the province or pay in person at the Municipal Treasurer’s Office.',
+} as const;
 
-export function listingMode(s: Service): ServiceMode {
-  // Provincial online billing supplements the municipal walk-in listing.
-  if (s.slug === RPT_PAYMENT_SLUG) return 'both';
-  return s.website || s.url
+export const serviceTitle = (service: Service) =>
+  cleanText(service.plainLanguageName || service.service);
+
+export const listingMode = (s: Service): ServiceMode =>
+  s.website || s.url
     ? 'online'
     : s.type === 'information'
       ? 'information'
       : 'walk-in';
-}
 
 function combineModes(modes: ServiceMode[]): ServiceMode {
   const set = new Set(modes);
-  if (set.has('both') || (set.has('online') && set.has('walk-in')))
-    return 'both';
+  if (set.has('online') && set.has('walk-in')) return 'both';
   if (set.has('online')) return 'online';
   if (set.has('walk-in')) return 'walk-in';
   return 'information';
@@ -238,6 +240,7 @@ function buildEntries(): ServiceEntry[] {
       classification,
       description: first.description,
       listings,
+      ...(first.slug === RPT_PAYMENT_SLUG && propertyTaxPayment),
     };
   });
 }
