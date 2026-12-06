@@ -1,9 +1,14 @@
 import { expect, test } from '../test-config';
 
+test.beforeEach(async ({ page }) => {
+  await page.goto('/data/rice', { waitUntil: 'domcontentloaded' });
+  // In production, main.tsx swaps the static preview for the interactive page.
+  await page.locator('#root[data-prerendered]').waitFor({ state: 'detached' });
+});
+
 test('compares two household prices without saving values to the URL', async ({
   page,
 }) => {
-  await page.goto('/data/rice', { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Rice per week').fill('6');
   await page.getByLabel('Your price').fill('55');
   await page.getByLabel('Another price').fill('50');
@@ -19,7 +24,6 @@ test('compares two household prices without saving values to the URL', async ({
 test('compares historical Aklan grades for the same weekly quantity', async ({
   page,
 }) => {
-  await page.goto('/data/rice', { waitUntil: 'domcontentloaded' });
   await expect(
     page.getByRole('main').getByRole('heading', { name: 'Rice budget planner' })
   ).toBeVisible();
@@ -46,7 +50,6 @@ test('compares historical Aklan grades for the same weekly quantity', async ({
 });
 
 test('clears invalid totals and restores the example', async ({ page }) => {
-  await page.goto('/data/rice', { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Your price').fill('0');
   await expect(page.getByLabel('Average monthly cost')).toHaveCount(0);
   await expect(page.getByText(/up to 2 decimals/)).toBeVisible();
