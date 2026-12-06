@@ -20,6 +20,7 @@ export interface SiteRoute {
 const STATIC_PATHS = [
   '/',
   '/about-aklan',
+  '/data/gamot',
   '/services',
   '/government/elected-officials',
   '/government/departments',

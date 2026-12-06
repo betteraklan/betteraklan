@@ -23,6 +23,7 @@ import { ScrollToTop } from '@/components/layout/ScrollToTop';
 const Home = lazy(() => import('@/pages/Home'));
 const AboutPage = lazy(() => import('@/pages/about'));
 const AboutAklanPage = lazy(() => import('@/pages/about-aklan'));
+const GamotPage = lazy(() => import('@/pages/data/gamot'));
 const ContactUs = lazy(() => import('@/pages/ContactUs'));
 const AccessibilityPage = lazy(() => import('@/pages/accessibility'));
 const SearchPage = lazy(() => import('@/pages/Search'));
@@ -191,6 +192,7 @@ function AppContent() {
             path='/profile'
             element={<Navigate to='/about-aklan' replace />}
           />
+          <Route path='/data/gamot' element={<GamotPage />} />
           <Route path='/contact' element={<ContactUs />} />
           <Route path='/accessibility' element={<AccessibilityPage />} />
           <Route path='/search' element={<SearchPage />} />

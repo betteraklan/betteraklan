@@ -1,0 +1,192 @@
+[
+  {
+    "id": 2013,
+    "page": 80,
+    "name": "ASIA PACIFIC MEDICAL CENTER (APMC) - AKLAN INC.",
+    "town": "Kalibo",
+    "address": "JUDGE MARTELINO AVE., ANDAGAO",
+    "phone": "036-2682320",
+    "expires": "2026-12-31",
+    "sector": "P"
+  },
+  {
+    "id": 2014,
+    "page": 80,
+    "name": "BOTIKA IT NEW WASHINGTON",
+    "town": "New Washington",
+    "address": "MATAPHAO",
+    "phone": "036-273-3811",
+    "expires": "2026-11-18",
+    "sector": "G"
+  },
+  {
+    "id": 2015,
+    "page": 80,
+    "name": "CANDELARIO DRUGSTORE",
+    "town": "Altavas",
+    "address": "GENERAL LUNA ST., POBLACION",
+    "phone": "036-26901054/ 09196436281",
+    "expires": "2027-12-31",
+    "sector": "P"
+  },
+  {
+    "id": 2016,
+    "page": 80,
+    "name": "CIRIACO S. TIROL HOSPITAL",
+    "town": "Malay",
+    "address": "",
+    "phone": "(036) 288-3041",
+    "expires": "2027-12-31",
+    "sector": "G"
+  },
+  {
+    "id": 2017,
+    "page": 80,
+    "name": "DR. RAFAEL S. TUMBOKON MEMORIAL HOSPITAL",
+    "town": "Kalibo",
+    "address": "MABINI ST.,",
+    "phone": "036-268-7062 loc 132",
+    "expires": "2026-12-31",
+    "sector": "G"
+  },
+  {
+    "id": 2018,
+    "page": 80,
+    "name": "FARMACIA LOPEZ",
+    "town": "Balete",
+    "address": "POBLACION",
+    "phone": "09178666960",
+    "expires": "2026-12-31",
+    "sector": "P"
+  },
+  {
+    "id": 2019,
+    "page": 80,
+    "name": "FARMACIA NI DOK",
+    "town": "Kalibo",
+    "address": "ROXAS AVE COR OYO TORONG ST., POBLACION",
+    "phone": "09175184098",
+    "expires": "2027-07-25",
+    "sector": "P"
+  },
+  {
+    "id": 2020,
+    "page": 80,
+    "name": "GRW DRUGSTORE",
+    "town": "Kalibo",
+    "address": "TOTING REYES ST., BRGY. ANDAGAO",
+    "phone": "036-500-7435",
+    "expires": "2027-12-31",
+    "sector": "P"
+  },
+  {
+    "id": 2021,
+    "page": 80,
+    "name": "IBABAO PHARMACY",
+    "town": "Malinao",
+    "address": "SAN GABRIEL ST., POBLACION",
+    "phone": "09174321377",
+    "expires": "2026-12-31",
+    "sector": "P"
+  },
+  {
+    "id": 2022,
+    "page": 80,
+    "name": "IBAJAY DISTRICT HOSPITAL",
+    "town": "Ibajay",
+    "address": "AGBAGO",
+    "phone": "289-2276/ 036-289-2276",
+    "expires": "2028-12-31",
+    "sector": "G"
+  },
+  {
+    "id": 2023,
+    "page": 80,
+    "name": "JED-K PHARMACY",
+    "town": "Nabas",
+    "address": "POBLACION",
+    "phone": "09366824219",
+    "expires": "2026-12-19",
+    "sector": "P"
+  },
+  {
+    "id": 2024,
+    "page": 81,
+    "name": "JOSMEF PHARMA INC.",
+    "town": "Kalibo",
+    "address": "VILLARUEL BUILDING, MABINI ST., POBLACION",
+    "phone": "09984826845",
+    "expires": "2027-05-26",
+    "sector": "P"
+  },
+  {
+    "id": 2025,
+    "page": 81,
+    "name": "K&A DRUGSTORE",
+    "town": "Kalibo",
+    "address": "TOTING REYES ST., ANDAGAO",
+    "phone": "0917-8408604",
+    "expires": "2027-12-31",
+    "sector": "P"
+  },
+  {
+    "id": 2026,
+    "page": 81,
+    "name": "KECESS PHARMACY",
+    "town": "Balete",
+    "address": "POBLACION",
+    "phone": "09306828173/(033)6215350",
+    "expires": "2027-12-31",
+    "sector": "P"
+  },
+  {
+    "id": 2027,
+    "page": 81,
+    "name": "MALAY MUNICIPAL HOSPITAL",
+    "town": "Malay",
+    "address": "MOTAG",
+    "phone": "288-8729",
+    "expires": "2026-12-31",
+    "sector": "G"
+  },
+  {
+    "id": 2028,
+    "page": 81,
+    "name": "MEDSHOPPE PHARMACY",
+    "town": "New Washington",
+    "address": "POBLACION",
+    "phone": "036 2644447/09209002758",
+    "expires": "2027-12-31",
+    "sector": "P"
+  },
+  {
+    "id": 2029,
+    "page": 81,
+    "name": "RA IMPERIAL PHARMACY AND GENERAL MERCHANDISE",
+    "town": "Banga",
+    "address": "J P RIZAL ST., POBLACION (BANGA PUBLIC MARKET, STALL NO. 12)",
+    "phone": "09177248759",
+    "expires": "2027-12-31",
+    "sector": "P"
+  },
+  {
+    "id": 2030,
+    "page": 81,
+    "name": "SAINT GABRIEL MEDICAL CENTER, INC.",
+    "town": "Malay",
+    "address": "BRGY. MANOC-MANOC, BORACAY ISLAND",
+    "phone": "036-288-9911",
+    "expires": "2028-12-31",
+    "sector": "P"
+  },
+  {
+    "id": 2031,
+    "page": 81,
+    "name": "SGMC PHARMACY",
+    "town": "Kalibo",
+    "address": "ARCH. G REYES ST., POBLACION",
+    "phone": "09469874978",
+    "expires": "2027-12-31",
+    "sector": "P"
+  }
+]

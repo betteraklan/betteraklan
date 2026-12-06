@@ -189,6 +189,12 @@ const SitemapPage: FC = () => {
           description: 'Browse all government services',
         },
         {
+          title: 'PhilHealth GAMOT providers',
+          url: '/data/gamot',
+          description:
+            'Check published expiry dates and find a provider by town.',
+        },
+        {
           title: 'Government Websites Directory',
           url: '/services/websites',
           description: 'Directory of official government websites',
