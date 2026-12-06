@@ -13,6 +13,7 @@ const checklist = [
   'Full name and address of the payee',
 ];
 
+/** Guide existing ledger holders to provincial billing without collecting their details. */
 export function PropertyTaxGuide() {
   const [ready, setReady] = useState(() => checklist.map(() => false));
   return (
