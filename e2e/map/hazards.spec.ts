@@ -20,7 +20,7 @@ test('opts in, switches between MGB layers, shares the town view and turns off',
     requests.push(route.request().url());
     return route.fulfill(tile);
   });
-  await page.goto('/map?town=kalibo&hazard=unknown', {
+  await page.goto('/map?hazard=unknown', {
     waitUntil: 'domcontentloaded',
   });
   const controls = page.getByRole('group', { name: 'Hazard susceptibility' });
@@ -45,12 +45,17 @@ test('opts in, switches between MGB layers, shares the town view and turns off',
       .first()
   ).toBeAttached();
   await expect(page.getByText(/Debris flow path/)).toBeVisible();
-  await expect(page).toHaveURL(/town=kalibo&hazard=landslide/);
+  const search = page.getByRole('combobox', { name: /Search a place/ });
+  await search.fill('Kalibo');
+  await search.press('Enter');
+  await expect(page).toHaveURL(/hazard=landslide&town=kalibo/);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(
     controls.getByRole('button', { name: 'Landslide' })
   ).toHaveAttribute('aria-pressed', 'true');
-  await controls.getByRole('button', { name: 'Off' }).click();
+  // The shared town opens its card with a smooth scroll. Test keyboard
+  // activation while it comes into view without relying on its coordinates.
+  await controls.getByRole('button', { name: 'Off' }).press('Enter');
   await expect(page).toHaveURL(/\/map\?town=kalibo$/);
   await expect(page.locator('img[src*="controlmap.mgb.gov.ph"]')).toHaveCount(
     0
