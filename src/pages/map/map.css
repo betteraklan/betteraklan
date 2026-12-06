@@ -12,7 +12,7 @@
 }
 
 /* Keep clickable town outlines, but don't tint the hazard classes underneath. */
-[data-hazard]:not([data-hazard='off']) .ba-map .leaflet-overlay-pane path {
+[data-hazard]:not([data-hazard='off']) .ba-map .ba-town-boundary {
   fill-opacity: 0;
 }
 

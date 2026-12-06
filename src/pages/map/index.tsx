@@ -38,6 +38,8 @@ import {
   GeoJSON,
   MapContainer,
   Marker,
+  Pane,
+  Polygon,
   TileLayer,
   useMap,
   useMapEvents,
@@ -77,6 +79,7 @@ import {
   airports,
   boundaries,
   normaliseTownSlug,
+  provinceOutline,
   searchPlaces,
   selectionKey,
   spots,
@@ -96,7 +99,20 @@ const townBounds: Record<string, L.LatLngBounds> = Object.fromEntries(
     L.geoJSON(f).getBounds(),
   ])
 );
-const aklanBounds = L.geoJSON(boundaries).getBounds();
+const aklanBounds = L.geoJSON(provinceOutline).getBounds();
+
+// The even-odd fill dims neighbouring land and sea without tinting Aklan.
+const outsideAklan: L.LatLngTuple[][] = [
+  [
+    [-85, -180],
+    [-85, 180],
+    [85, 180],
+    [85, -180],
+  ],
+  ...provinceOutline.coordinates
+    .flat()
+    .map(ring => ring.map(([lon, lat]): L.LatLngTuple => [lat, lon])),
+];
 
 const PANEL_SPACE = 448; // floating panel (400px) + its 24px margins
 const isDesktop = () =>
@@ -251,6 +267,22 @@ function MapEffects({
   onLocate: (latlng: L.LatLng | null) => void;
 }) {
   const map = useMap();
+
+  // The lazy route can mount before WebKit applies the final panel layout.
+  // Refit only on a size change, leaving focused places and manual pans alone.
+  useEffect(() => {
+    const container = map.getContainer();
+    const observer = new ResizeObserver(() => {
+      const size = map.getSize();
+      if (size.x === container.clientWidth && size.y === container.clientHeight)
+        return;
+      map.invalidateSize({ pan: false });
+      if (!focus)
+        map.fitBounds(aklanBounds, { ...fitPadding(), animate: false });
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [map, focus]);
 
   const updateFar = useCallback(() => {
     map.getContainer().classList.toggle('ba-map--far', map.getZoom() < 10);
@@ -593,6 +625,20 @@ export default function MapPage() {
   const [weatherState, setWeatherState] = useState<WeatherState>('idle');
 
   const hazard = hazardFromParams(searchParams);
+  // Keep the regular map's pin choices while residents compare hazards.
+  const [savedPins, setSavedPins] = useState<Pick<
+    typeof layers,
+    'spots' | 'stays' | 'airports'
+  > | null>(null);
+  if (hazard !== 'off' && !savedPins) {
+    const { spots, stays, airports } = layers;
+    setSavedPins({ spots, stays, airports });
+    setLayers({ ...layers, spots: false, stays: false, airports: false });
+  } else if (hazard === 'off' && savedPins) {
+    setLayers({ ...layers, ...savedPins });
+    setSavedPins(null);
+  }
+
   const hazardTiles = useRef<L.TileLayer>(null);
   const [failedHazard, setFailedHazard] = useState<typeof hazard>('off');
   const [query, setQuery] = useState('');
@@ -668,6 +714,7 @@ export default function MapPage() {
     const slug = (feature?.properties as { slug?: string } | undefined)?.slug;
     const active = slug === selectedTownRef.current;
     return {
+      className: 'ba-town-boundary',
       color: active ? '#4f7a28' : '#ffffff',
       weight: active ? 2.5 : 1.5,
       fillColor: active ? '#bcd99f' : '#e6f0d9',
@@ -739,10 +786,10 @@ export default function MapPage() {
       >
         <MapContainer
           ref={setMap}
-          bounds={aklanBounds}
-          boundsOptions={fitPadding()}
+          center={aklanBounds.getCenter()}
+          zoom={9}
           minZoom={8}
-          zoomSnap={0.5}
+          zoomSnap={0.25}
           zoomControl={false}
           scrollWheelZoom
           attributionControl
@@ -750,7 +797,7 @@ export default function MapPage() {
         >
           <TileLayer
             className='ba-basemap'
-            attribution='Map data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Town outlines: BetterAklan boundary data'
+            attribution='Map data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Approximate boundaries: <a href="/licenses/aklan-land.txt">NAMRIA, PSA via OCHA</a>'
             url='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
           />
           {map && hazard !== 'off' && (
@@ -766,6 +813,34 @@ export default function MapPage() {
               attribution={`<a href="${hazards[hazard].source}/0">DENR–MGB</a>`}
               url={hazards[hazard].source + '/tile/{z}/{y}/{x}'}
             />
+          )}
+          {hazard !== 'off' && (
+            <Pane
+              name='aklan-outline'
+              style={{ zIndex: 410, pointerEvents: 'none' }}
+            >
+              <Polygon
+                positions={outsideAklan}
+                interactive={false}
+                pathOptions={{
+                  color: '#fff',
+                  weight: 6,
+                  fillColor: '#d7e0e9',
+                  fillOpacity: 0.72,
+                  fillRule: 'evenodd',
+                }}
+              />
+              <GeoJSON
+                data={provinceOutline}
+                interactive={false}
+                style={{
+                  className: 'ba-province-outline',
+                  color: '#102957',
+                  weight: 3,
+                  fill: false,
+                }}
+              />
+            </Pane>
           )}
           {layers.outlines && (
             <GeoJSON

@@ -48,8 +48,9 @@ export function HazardControls({
             ))}
           </ul>
           <p>
-            For planning only. This map does not show current conditions. Blank
-            areas may lack data. A low rating does not guarantee safety.
+            The dark line marks Aklan’s approximate land boundary. For planning
+            only. This map does not show current conditions. Blank areas may
+            lack data. A low rating does not guarantee safety.
           </p>
           <a
             className='font-semibold text-ba-blue hover:underline'

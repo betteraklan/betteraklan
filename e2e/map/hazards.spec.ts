@@ -83,3 +83,62 @@ test('warns about unavailable tiles and retries without losing the selected laye
   await expect(warning).toHaveCount(0);
   await expect(page).toHaveURL(/hazard=flood/);
 });
+
+test('frames the Aklan land outline and keeps it separate from town and hazard layers', async ({
+  page,
+}) => {
+  await page.route(host, route => route.fulfill(tile));
+  await page.goto('/map?hazard=flood', { waitUntil: 'domcontentloaded' });
+  const border = page.locator('.ba-province-outline');
+  await expect(border).toBeVisible({ timeout: 7000 });
+  const fits = async () => {
+    const map = await page.locator('.ba-map').boundingBox();
+    const outline = await border.boundingBox();
+    const panel = await page
+      .getByRole('heading', { name: 'Map of Aklan' })
+      .boundingBox();
+    if (!map || !outline || !panel) return false;
+    const left = map.width >= 768 ? panel.x + panel.width : map.x;
+    return (
+      outline.x > left &&
+      outline.y > map.y &&
+      outline.x + outline.width < map.x + map.width &&
+      outline.y + outline.height < map.y + map.height &&
+      outline.width > Math.min(map.width - (left - map.x), map.height) * 0.63
+    );
+  };
+  await expect.poll(fits).toBe(true);
+  await page
+    .getByRole('switch', { name: 'Show town outlines and names' })
+    .click();
+  await expect(page.locator('.ba-map path.leaflet-interactive')).toHaveCount(0);
+  await expect(border).toBeVisible();
+  await page.getByRole('button', { name: 'Landslide', exact: true }).click();
+  await expect(border).toBeVisible();
+  await page.getByRole('button', { name: 'Off', exact: true }).click();
+  await expect(border).toHaveCount(0);
+});
+
+test('keeps Boracay clear by default and restores previous pin choices on exit', async ({
+  page,
+}) => {
+  await page.route(host, route => route.fulfill(tile));
+  await page.goto('/map', { waitUntil: 'domcontentloaded' });
+  await expect(
+    page.locator('#root:not([data-prerendered]) main')
+  ).toBeVisible();
+  const places = page.getByRole('switch', { name: 'Show places to stay' });
+  const airports = page.getByRole('switch', { name: 'Show airports' });
+  await airports.click();
+  await expect(airports).toHaveAttribute('aria-checked', 'false');
+  await page.getByRole('button', { name: 'Flood', exact: true }).click();
+  await expect(places).toHaveAttribute('aria-checked', 'false', {
+    timeout: 2000,
+  });
+  await airports.click();
+  await page.getByRole('button', { name: 'Landslide', exact: true }).click();
+  await expect(airports).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('button', { name: 'Off', exact: true }).click();
+  await expect(places).toHaveAttribute('aria-checked', 'true');
+  await expect(airports).toHaveAttribute('aria-checked', 'false');
+});
