@@ -21,6 +21,7 @@ import {
   buttonPrimary,
   buttonSecondary,
   chipClass,
+  JsonLd,
 } from '@/components/site';
 
 import { config } from '@/lib/lguConfig';
@@ -42,6 +43,7 @@ import {
   withHonorific,
 } from '../lib/directory';
 import TownPhoto from './components/TownPhoto';
+import { municipalityData } from '@/lib/structuredData';
 
 const crumbs = [
   { label: 'Government', href: '/government' },
@@ -93,6 +95,7 @@ export default function MunicipalityDetail() {
 
   return (
     <>
+      <JsonLd data={municipalityData(town)} />
       <PageHead
         breadcrumbs={[...crumbs, { label: town.name }]}
         title={town.name}

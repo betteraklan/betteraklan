@@ -8,7 +8,7 @@ const ymd = (d: Date) =>
 const WEEKDAY_INDEX = { SU: 0, FR: 5 } as const;
 
 /** Next occurrence (today or later) of a calendar entry's start date. */
-function nextStart(entry: CalendarEntry, from: Date): Date | null {
+export function nextStart(entry: CalendarEntry, from: Date): Date | null {
   const rule = entry.rule;
   if (!rule) return null;
   for (const year of [from.getFullYear(), from.getFullYear() + 1]) {

@@ -37,19 +37,44 @@ const routes = getSiteRoutes();
 /* 1. Sitemap                                                                 */
 /* -------------------------------------------------------------------------- */
 
-function writeSitemap() {
+/**
+ * Sitemap with, when pages were pre-rendered, the photos each page shows
+ * (Google image sitemap extension), so they can rank in image search.
+ */
+function writeSitemap(imagesByPath?: Map<string, string[]>) {
   const esc = (s: string) =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  let imageCount = 0;
   const urls = routes
     .map(r => {
       const loc = `${siteOrigin}${r.path === '/' ? '/' : r.path}`;
       const lastmod = r.lastmod ? `\n    <lastmod>${r.lastmod}</lastmod>` : '';
-      return `  <url>\n    <loc>${esc(loc)}</loc>${lastmod}\n  </url>`;
+      const images = (imagesByPath?.get(r.path) ?? [])
+        .map(src => {
+          imageCount += 1;
+          return `\n    <image:image>\n      <image:loc>${esc(siteOrigin + src)}</image:loc>\n    </image:image>`;
+        })
+        .join('');
+      return `  <url>\n    <loc>${esc(loc)}</loc>${lastmod}${images}\n  </url>`;
     })
     .join('\n');
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls}\n</urlset>\n`;
   writeFileSync(join(DIST, 'sitemap.xml'), xml);
-  console.log(`[seo] sitemap.xml: ${routes.length} URLs`);
+  console.log(
+    `[seo] sitemap.xml: ${routes.length} URLs` +
+      (imagesByPath ? `, ${imageCount} images` : '')
+  );
+}
+
+/** Photos a rendered page shows, as their largest (1280px) version. */
+function photosIn(html: string): string[] {
+  const found = new Set<string>();
+  for (const m of html.matchAll(
+    /src="(\/photos\/[a-z0-9-]+?)-(?:480|800|1280)\.webp"/g
+  )) {
+    found.add(`${m[1]}-1280.webp`);
+  }
+  return [...found].slice(0, 20);
 }
 
 /** Plain-text guide for AI search tools (https://llmstxt.org). */
@@ -282,6 +307,10 @@ async function prerender() {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, html);
   }
+
+  writeSitemap(
+    new Map([...results].map(([path, html]) => [path, photosIn(html)]))
+  );
   if (!results.has('/')) writeFileSync(outFile('/'), template);
 
   // Don't let a lingering keep-alive connection hold the build open

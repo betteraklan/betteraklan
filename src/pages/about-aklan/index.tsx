@@ -214,10 +214,6 @@ const AboutAklanPage: FC = () => {
           'Aklan population',
           'Kalibo',
         ]}
-        breadcrumbs={[
-          { name: 'Home', url: '/' },
-          { name: 'About Aklan', url: '/about-aklan' },
-        ]}
         jsonLd={jsonLd}
       />
 
