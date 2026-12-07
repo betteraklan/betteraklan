@@ -6,6 +6,7 @@ import { ChevronRightIcon } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 
+import { BreadcrumbJsonLd } from '@/components/site';
 import type { Crumb } from '@/components/site';
 
 /** Breadcrumbs in white, for photo heroes (Figma: hero "Breadcrumb"). */
@@ -16,6 +17,7 @@ export const HeroBreadcrumbs: FC<{ items: Crumb[]; className?: string }> = ({
   const all: Crumb[] = [{ label: 'Home', href: '/' }, ...items];
   return (
     <nav aria-label='Breadcrumb' className={className}>
+      <BreadcrumbJsonLd items={all} />
       <ol className='flex flex-wrap items-center gap-2 text-sm'>
         {all.map((crumb, i) => {
           const last = i === all.length - 1;

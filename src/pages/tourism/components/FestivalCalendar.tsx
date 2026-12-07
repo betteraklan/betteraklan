@@ -9,8 +9,11 @@ import {
   NotListed,
   SectionHeader,
   buttonSecondary,
+  JsonLd,
 } from '@/components/site';
 
+import { TOWN_NAMES } from '@/lib/seoRoutes';
+import { festivalEvents } from '@/lib/structuredData';
 import { cn } from '@/lib/utils';
 
 import { photos } from '@/data/photos';
@@ -23,7 +26,7 @@ import {
   undatedFestivalCount,
 } from '@/data/tourism/towns';
 
-import { downloadFestivalCalendar } from './calendarFile';
+import { downloadFestivalCalendar, nextStart } from './calendarFile';
 import { PlacePhoto } from './kinds';
 
 const townNames = (entry: CalendarEntry) =>
@@ -38,6 +41,33 @@ const byMonth = MONTHS.map((_, i) =>
 
 const featured = festivalCalendar.find(e => e.featured);
 
+/** Each dated festival's next occurrence, for search engines (schema.org). */
+const upcomingFestivalData = () => {
+  const today = new Date();
+  return festivalEvents(
+    festivalCalendar.flatMap(e => {
+      const start = nextStart(e, today);
+      if (!start) return [];
+      const end =
+        e.rule && 'day' in e.rule && e.rule.endDay
+          ? new Date(start.getFullYear(), start.getMonth(), e.rule.endDay)
+          : undefined;
+      const townNames = e.towns.map(t => TOWN_NAMES[t] ?? t);
+      return [
+        {
+          name: e.longTitle ?? e.title,
+          start,
+          end,
+          towns: townNames,
+          description: `Annual festival in ${townNames.join(' and ')}, Aklan${e.whenLong ? `: ${e.whenLong}` : ''}.`,
+          image: e.photo ? photos[e.photo].src : undefined,
+          url: e.towns[0] ? `/tourism/${e.towns[0]}` : '/tourism#festivals',
+        },
+      ];
+    })
+  );
+};
+
 /** Figma: "Festival calendar" (desktop) and "Festivals" by month (phone). */
 export const FestivalCalendar: FC = () => {
   const [month, setMonth] = useState(() => new Date().getMonth() + 1);
@@ -47,12 +77,15 @@ export const FestivalCalendar: FC = () => {
     []
   );
 
+  const eventData = useMemo(upcomingFestivalData, []);
+
   return (
     <section
       id='festivals'
       aria-labelledby='festivals-title'
       className='scroll-mt-20 bg-ba-warm py-10 md:py-20'
     >
+      <JsonLd data={eventData} />
       <div className='ba-container flex flex-col gap-5 md:gap-8'>
         <SectionHeader
           id='festivals-title'

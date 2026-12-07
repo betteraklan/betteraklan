@@ -32,6 +32,7 @@ import {
   IconTile,
   NotListed,
   PageHead,
+  JsonLd,
 } from '@/components/site';
 import { getRelatedServices, getServiceBySlug } from '@/lib/services';
 import { cn } from '@/lib/utils';
@@ -51,12 +52,14 @@ import { SupportingDocumentsDetail } from './components/SupportingDocumentsDetai
 import {
   cleanText,
   getServiceEntry,
+  officeName,
   listingMode,
   ServiceEntry,
   suggestEditUrl,
   timeLimitLabel,
   titleCase,
 } from './serviceModel';
+import { governmentServiceData } from '@/lib/structuredData';
 
 const QUICK_INFO_CONFIG: Record<
   keyof QuickInfo,
@@ -279,6 +282,17 @@ function ServiceDetailView({
           `${title} in Aklan: requirements, steps and fees.`
         }
         keywords={[title, entry.category.label, 'Aklan', 'requirements']}
+      />
+      <JsonLd
+        data={governmentServiceData({
+          slug: entry.slug,
+          name: title,
+          description:
+            service.description ||
+            `${title} in Aklan: requirements, steps and fees.`,
+          category: entry.category.label,
+          office: officeName(service),
+        })}
       />
 
       <div className='bg-ba-surface'>

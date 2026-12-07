@@ -16,6 +16,7 @@ import {
   PageHead,
   buttonPrimary,
   buttonSecondary,
+  JsonLd,
 } from '@/components/site';
 
 import mergedServicesData from '@/data/citizens-charter/merged-services.json';
@@ -33,6 +34,7 @@ import {
   splitLocal,
   telHref,
 } from '../lib/directory';
+import { governmentOfficeData } from '@/lib/structuredData';
 
 interface ServiceRecord {
   slug: string;
@@ -88,6 +90,7 @@ export default function DepartmentDetail() {
 
   return (
     <>
+      <JsonLd data={governmentOfficeData(office)} />
       <PageHead
         breadcrumbs={[...crumbs, { label: office.name }]}
         title={office.name}

@@ -6,6 +6,8 @@ import { ChevronRightIcon } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 
+import { BreadcrumbJsonLd } from './JsonLd';
+
 export interface Crumb {
   label: string;
   /** Omit for the current page (last crumb) */
@@ -65,6 +67,7 @@ export const Breadcrumbs: FC<{ items: Crumb[]; className?: string }> = ({
   const all: Crumb[] = [{ label: 'Home', href: '/' }, ...items];
   return (
     <nav aria-label='Breadcrumb' className={className}>
+      <BreadcrumbJsonLd items={all} />
       <ol className='flex flex-wrap items-center gap-2 text-[14px]'>
         {all.map((crumb, i) => {
           const last = i === all.length - 1;

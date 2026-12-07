@@ -3,6 +3,7 @@
  * All pages redesign). Pair with the `ba-*` colour tokens and the
  * `ba-container` utility from src/index.css.
  */
+export * from './JsonLd';
 export * from './NotListed';
 export * from './PageHead';
 export * from './RouteLoading';

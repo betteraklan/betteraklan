@@ -26,6 +26,7 @@ import {
   PageHead,
   PhotoCredits,
   buttonSecondary,
+  JsonLd,
 } from '@/components/site';
 
 import { config } from '@/lib/lguConfig';
@@ -49,6 +50,7 @@ import { PlacePhoto } from './components/kinds';
 import { SpotRow } from './components/SpotRow';
 import { TownCard } from './components/TownCard';
 import { exploreHref } from './components/tourismNav';
+import { touristDestinationData } from '@/lib/structuredData';
 
 const SPOTS_SHOWN = 5;
 const gettingHereHref = config.features.airports
@@ -934,5 +936,10 @@ export default function TourismMunicipalityDetail() {
       </div>
     );
 
-  return <TownView key={town.slug} town={town} />;
+  return (
+    <>
+      <JsonLd data={touristDestinationData(town)} />
+      <TownView key={town.slug} town={town} />
+    </>
+  );
 }
