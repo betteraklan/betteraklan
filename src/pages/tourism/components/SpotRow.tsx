@@ -6,6 +6,7 @@ import { MapIcon } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 
+import { bayangan } from '@/data/tourism/bayangan';
 import type { Spot } from '@/data/tourism/towns';
 
 import { FACT_ICONS } from './kindMeta';
@@ -82,7 +83,15 @@ export const SpotRow: FC<{
             })}
           </ul>
         )}
-        <div className='flex items-center gap-4 pt-1'>
+        <div className='flex flex-wrap items-center gap-4 pt-1'>
+          {spot.recordId === bayangan.recordId && (
+            <Link
+              to={bayangan.path}
+              className='text-sm font-semibold text-ba-blue hover:underline'
+            >
+              Explore Bayangan pottery
+            </Link>
+          )}
           <Link
             to={exploreHref({ town, sel: spot.mapId })}
             className='inline-flex items-center gap-1.5 text-sm font-semibold text-ba-blue hover:underline'

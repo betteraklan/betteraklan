@@ -29,6 +29,7 @@ const STATIC_PATHS = [
   '/contact',
   '/contribute',
   '/ideas',
+  '/heritage/bayangan',
   '/accessibility',
   '/terms-of-service',
   '/sitemap',

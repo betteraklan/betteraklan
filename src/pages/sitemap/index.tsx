@@ -45,6 +45,11 @@ const SitemapPage: FC = () => {
           description: 'Accessibility statement and features',
         },
         {
+          title: 'Bayangan Village',
+          url: '/heritage/bayangan',
+          description: 'Pottery and potters in Lezo, Aklan',
+        },
+        {
           title: 'Search',
           url: '/search',
           description: 'Search the entire site',
