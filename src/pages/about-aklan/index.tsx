@@ -296,6 +296,7 @@ const AboutAklanPage: FC = () => {
               <PhotoCard
                 photo={photos['pina-1']}
                 sizes='(min-width: 640px) 33vw, 100vw'
+                to='/heritage/pina-weaving'
                 title='Piña weaving'
                 subtitle='UNESCO heritage, 2023'
                 className='h-44'

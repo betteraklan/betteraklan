@@ -222,6 +222,34 @@ function buildIndex(): Indexed[] {
       )
     );
 
+    if (town.slug === 'kalibo') {
+      const title = 'Aklan piña weaving';
+      out.push(
+        indexed(
+          {
+            id: 'heritage-pina',
+            kind: 'things',
+            title,
+            subtitle: 'Aklan · Living heritage',
+            type: 'Heritage',
+            townSlug: town.slug,
+            townName: town.name,
+            description:
+              'Explore handlooms, weavers and cloth in Kalibo, Banga and Balete.',
+            href: '/heritage/pina-weaving',
+            photo: photos['pina-1'],
+          },
+          [
+            [title, 4],
+            [
+              'pineapple cloth textile handloom heritage UNESCO Kalibo Banga Balete',
+              1,
+            ],
+          ]
+        )
+      );
+    }
+
     attractions.forEach((a, i) => {
       const name = titleCase(a.name as string);
       const type = thingType(name);

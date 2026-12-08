@@ -22,6 +22,7 @@ import { ScrollToTop } from '@/components/layout/ScrollToTop';
 // --- Lazy-loaded Pages ---
 const Home = lazy(() => import('@/pages/Home'));
 const AboutPage = lazy(() => import('@/pages/about'));
+const PinaWeavingPage = lazy(() => import('@/pages/heritage/PinaWeaving'));
 const AboutAklanPage = lazy(() => import('@/pages/about-aklan'));
 const ContactUs = lazy(() => import('@/pages/ContactUs'));
 const AccessibilityPage = lazy(() => import('@/pages/accessibility'));
@@ -186,6 +187,7 @@ function AppContent() {
           {/* Standard Global Pages */}
           <Route path='/' element={<Home />} />
           <Route path='/about' element={<AboutPage />} />
+          <Route path='/heritage/pina-weaving' element={<PinaWeavingPage />} />
           <Route path='/about-aklan' element={<AboutAklanPage />} />
           <Route
             path='/profile'

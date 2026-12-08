@@ -19,6 +19,7 @@ export interface SiteRoute {
 
 const STATIC_PATHS = [
   '/',
+  '/heritage/pina-weaving',
   '/about-aklan',
   '/services',
   '/government/elected-officials',
