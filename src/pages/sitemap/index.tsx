@@ -40,6 +40,11 @@ const SitemapPage: FC = () => {
           description: `About ${config.portal.name}`,
         },
         {
+          title: 'Aklan piña weaving',
+          url: '/heritage/pina-weaving',
+          description: 'Meet weavers and explore pineapple cloth',
+        },
+        {
           title: 'Accessibility',
           url: '/accessibility',
           description: 'Accessibility statement and features',
