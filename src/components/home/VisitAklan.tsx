@@ -8,6 +8,7 @@ import { PhotoCard, SectionHeader, buttonPrimary } from '@/components/site';
 
 import { cn } from '@/lib/utils';
 
+import { heritageLinks } from '@/data/navigation';
 import { photos } from '@/data/photos';
 
 import { boracayStays } from './homeData';
@@ -96,6 +97,25 @@ const VisitAklan: FC = () => (
           className={smallCard}
         />
       </div>
+
+      {heritageLinks.length > 0 && (
+        <nav
+          aria-label='Aklan heritage'
+          className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4'
+        >
+          <span className='font-semibold text-ba-ink'>Heritage</span>
+          {heritageLinks.map(item => (
+            <Link
+              key={item.href}
+              to={item.href}
+              className='inline-flex items-center justify-between gap-1.5 rounded-full bg-ba-warm px-4 py-2.5 text-sm font-semibold text-ba-rust hover:underline'
+            >
+              {item.label}
+              <ArrowRightIcon className='size-4' aria-hidden='true' />
+            </Link>
+          ))}
+        </nav>
+      )}
 
       <Link
         to='/tourism'
