@@ -96,6 +96,7 @@ export const Navbar: FC = () => {
   const [menuTop, setMenuTop] = useState(0);
   const [openSubmenu, setOpenSubmenu] = useState<string | null>(null);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
+  const openedByHover = useRef(false);
   const navRef = useRef<HTMLDivElement>(null);
   const { t } = useTranslation('common');
   const location = useLocation();
@@ -210,7 +211,10 @@ export const Navbar: FC = () => {
             aria-label={`${config.portal.name} home`}
           >
             <Logo size='large' className='hidden lg:flex' />
-            <Logo size='small' className='lg:hidden' />
+            <Logo
+              size='small'
+              className='max-[352px]:[&>img]:hidden lg:hidden'
+            />
           </Link>
 
           {/* Desktop nav */}
@@ -220,7 +224,7 @@ export const Navbar: FC = () => {
               const hasChildren = !!item.children?.length;
               const open = openDropdown === item.label;
               const itemClass = cn(
-                'flex items-center gap-1 rounded-lg px-2.5 py-2 text-[15px] font-medium whitespace-nowrap transition-colors',
+                'flex items-center gap-1 rounded-lg px-1.5 py-2 text-[14px] font-medium whitespace-nowrap transition-colors',
                 active
                   ? 'bg-ba-blue-weak text-ba-blue'
                   : 'text-ba-text hover:bg-ba-surface'
@@ -244,7 +248,10 @@ export const Navbar: FC = () => {
                 <li
                   key={item.label}
                   className='relative'
-                  onMouseEnter={() => setOpenDropdown(item.label)}
+                  onMouseEnter={() => {
+                    openedByHover.current = true;
+                    setOpenDropdown(item.label);
+                  }}
                   onMouseLeave={() => setOpenDropdown(null)}
                 >
                   <button
@@ -252,7 +259,13 @@ export const Navbar: FC = () => {
                     className={itemClass}
                     aria-expanded={open}
                     aria-haspopup='true'
-                    onClick={() => setOpenDropdown(open ? null : item.label)}
+                    onClick={event => {
+                      // A pointer click follows mouseenter. Keep the menu open on that first click.
+                      const firstClick =
+                        event.detail > 0 && openedByHover.current;
+                      openedByHover.current = false;
+                      setOpenDropdown(open && !firstClick ? null : item.label);
+                    }}
                   >
                     {label(item)}
                     <ChevronDownIcon

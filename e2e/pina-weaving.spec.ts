@@ -79,3 +79,43 @@ test('converts a buyer’s own quote, clears invalid estimates and fits the view
     )
   ).toBeLessThanOrEqual(1);
 });
+
+test('opens Piña weaving from the Heritage menu and the homepage shortcut', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const home = page.locator('#root:not([data-prerendered]) main');
+  await home.waitFor();
+  const shortcut = home.getByRole('link', {
+    name: 'Piña weaving',
+    exact: true,
+  });
+  await expect(shortcut).toHaveAttribute('href', '/heritage/pina-weaving');
+  const main = page.getByRole('navigation', { name: 'Main', exact: true });
+  const menu = main.getByRole('button', { name: 'Open menu' });
+  const mobile = await menu.isVisible();
+  if (mobile) await menu.click();
+  const heritage = main.getByRole('button', { name: 'Heritage', exact: true });
+  await heritage.click();
+  await expect(heritage).toHaveAttribute('aria-expanded', 'true');
+  await heritage.click();
+  await expect(heritage).toHaveAttribute('aria-expanded', 'false');
+  if (!mobile) {
+    await heritage.press('Enter');
+    await expect(heritage).toHaveAttribute('aria-expanded', 'true');
+    await heritage.press('Escape');
+    await expect(heritage).toHaveAttribute('aria-expanded', 'false');
+  }
+  await heritage.click();
+  await main.getByRole('link', { name: 'Piña weaving', exact: true }).click();
+  await expect(page).toHaveURL(/heritage\/pina-weaving$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Aklan piña weaving'
+  );
+  await expect(main.getByRole('button', { name: 'Close menu' })).toHaveCount(0);
+  await page.goBack();
+  await shortcut.click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Aklan piña weaving'
+  );
+});
