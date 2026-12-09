@@ -31,6 +31,7 @@ import departmentsData from '@/data/directory/departments.json';
 import municipalOffices from '@/data/directory/municipal.json';
 import { municipalityPhotos, Photo, photos } from '@/data/photos';
 import accommodationsData from '@/data/tourism/accommodations.json';
+import { bayangan } from '@/data/tourism/bayangan';
 import municipalitiesData from '@/data/tourism/municipalities.json';
 
 /* -------------------------------------------------------------------------- */
@@ -224,14 +225,15 @@ function buildIndex(): Indexed[] {
 
     attractions.forEach((a, i) => {
       const name = titleCase(a.name as string);
-      const type = thingType(name);
+      const isBayangan = a.recordId === bayangan.recordId;
+      const type = isBayangan ? 'Heritage' : thingType(name);
       const photoId = THING_PHOTOS[normalize(name)];
       out.push(
         indexed(
           {
             id: `thing-${town.slug}-${i}`,
             kind: 'things',
-            title: name,
+            title: isBayangan ? bayangan.title : name,
             subtitle: `${town.name} · ${type}`,
             type,
             townSlug: town.slug,
@@ -239,11 +241,12 @@ function buildIndex(): Indexed[] {
             description: a.description
               ? firstSentences(a.description)
               : undefined,
-            href: `/tourism/${town.slug}`,
+            href: isBayangan ? bayangan.path : `/tourism/${town.slug}`,
             photo: photoId ? photos[photoId] : undefined,
           },
           [
             [name, 4],
+            [isBayangan ? bayangan.keywords : '', 2],
             [town.name, 1],
             [type, 1],
           ]

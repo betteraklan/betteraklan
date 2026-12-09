@@ -240,6 +240,7 @@ export const stays = {
 /* -------------------------------------------------------------------------- */
 
 export interface Spot {
+  recordId?: string;
   /** Anchor id on the town page, e.g. "spot-boracay-island" */
   id: string;
   title: string;
@@ -364,6 +365,7 @@ function buildTown(m: MunicipalityTourism): Town {
     const title = override.title ?? titleCase(rawTitle);
     const official = cleanDescription(leading?.rest ?? a.description, title);
     return {
+      recordId: a.recordId,
       id: `spot-${slugify(title)}`,
       title,
       kind: override.kind ?? classifySpot(rawTitle, official),

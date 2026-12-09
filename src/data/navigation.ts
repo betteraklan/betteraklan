@@ -8,6 +8,14 @@ interface Category {
   slug: string;
 }
 
+// Each published guide contributes one link to both navigation surfaces.
+export const heritageLinks = Object.values(
+  import.meta.glob<NavigationItem>('./heritage/*.json', {
+    eager: true,
+    import: 'default',
+  })
+);
+
 export const mainNavigation: NavigationItem[] = [
   {
     label: 'Services',
@@ -74,6 +82,12 @@ export const mainNavigation: NavigationItem[] = [
     label: 'Tourism',
     href: '/tourism',
     ...(config.features.tourism ? {} : { hidden: true }),
+  },
+  {
+    label: 'Heritage',
+    href: '/heritage',
+    children: heritageLinks,
+    hidden: !heritageLinks.length,
   },
   {
     label: 'Map',

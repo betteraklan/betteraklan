@@ -91,6 +91,7 @@ const AirportsIndex = lazy(() => import('@/pages/airports/index'));
 const AirportDetail = lazy(() => import('@/pages/airports/[airport]'));
 
 // Tourism
+const BayanganPage = lazy(() => import('@/pages/heritage/Bayangan'));
 const TourismLayout = lazy(() => import('@/pages/tourism/layout'));
 const TourismIndex = lazy(() => import('@/pages/tourism/index'));
 const TourismMunicipalityDetail = lazy(
@@ -271,6 +272,8 @@ function AppContent() {
               <Route path=':airport' element={<LegacyAirportRedirect />} />
             </Route>
           )}
+
+          <Route path='/heritage/bayangan' element={<BayanganPage />} />
 
           {/* Tourism — feature gated */}
           {config.features.tourism && (
